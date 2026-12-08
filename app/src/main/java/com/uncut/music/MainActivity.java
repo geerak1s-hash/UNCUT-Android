@@ -17,6 +17,7 @@ import android.view.WindowInsets;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -190,11 +191,25 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
+        if (webView == null) {
             super.onBackPressed();
+            return;
         }
+        webView.evaluateJavascript(
+                "(function(){try{return window.UM && UM.handleBack ? String(UM.handleBack()) : 'exit';}catch(e){return 'exit';}})()",
+                new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String value) {
+                        if (value == null || value.indexOf("exit") != -1) {
+                            exitApp();
+                        }
+                    }
+                }
+        );
+    }
+
+    private void exitApp() {
+        super.onBackPressed();
     }
 
     @Override
