@@ -1,6 +1,8 @@
 package com.uncut.music;
 
+import android.content.Context;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.os.Build;
 import android.webkit.JavascriptInterface;
 
@@ -61,6 +63,52 @@ public class WebAppInterface {
         Intent intent = new Intent(activity, PlaybackService.class);
         intent.setAction(PlaybackService.ACTION_STOP);
         activity.startService(intent);
+    }
+
+    @JavascriptInterface
+    public String getSystemVolumes() {
+        try {
+            AudioManager audio = (AudioManager) activity.getSystemService(Context.AUDIO_SERVICE);
+            if (audio == null) return "{}";
+            JSONObject out = new JSONObject();
+            out.put("music", volumeJson(audio, AudioManager.STREAM_MUSIC));
+            out.put("notification", volumeJson(audio, AudioManager.STREAM_NOTIFICATION));
+            out.put("alarm", volumeJson(audio, AudioManager.STREAM_ALARM));
+            return out.toString();
+        } catch (Exception err) {
+            return "{}";
+        }
+    }
+
+    private JSONObject volumeJson(AudioManager audio, int stream) {
+        JSONObject item = new JSONObject();
+        try {
+            int max = audio.getStreamMaxVolume(stream);
+            int current = audio.getStreamVolume(stream);
+            int percent = max > 0 ? Math.round(current * 100f / max) : 0;
+            item.put("max", max);
+            item.put("current", current);
+            item.put("percent", percent);
+        } catch (Exception ignored) {
+        }
+        return item;
+    }
+
+    @JavascriptInterface
+    public String setSystemVolume(String channel, int percent) {
+        try {
+            AudioManager audio = (AudioManager) activity.getSystemService(Context.AUDIO_SERVICE);
+            if (audio != null) {
+                int stream = AudioManager.STREAM_MUSIC;
+                if ("notification".equals(channel)) stream = AudioManager.STREAM_NOTIFICATION;
+                else if ("alarm".equals(channel)) stream = AudioManager.STREAM_ALARM;
+                int max = audio.getStreamMaxVolume(stream);
+                int value = Math.round(max * Math.max(0, Math.min(100, percent)) / 100f);
+                audio.setStreamVolume(stream, value, 0);
+            }
+        } catch (Exception ignored) {
+        }
+        return getSystemVolumes();
     }
 
     @JavascriptInterface
