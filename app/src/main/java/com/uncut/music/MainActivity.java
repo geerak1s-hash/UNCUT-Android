@@ -28,7 +28,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
 public class MainActivity extends Activity {
-    private static final String START_URL = "https://uncutmusic.vercel.app/";
+    private static final String START_URL = "https://uncutmusic.vercel.app/?app=227";
     private WebView webView;
 
     private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
-        settings.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
