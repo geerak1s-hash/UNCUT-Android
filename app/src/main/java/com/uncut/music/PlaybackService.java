@@ -19,11 +19,13 @@ import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -59,6 +61,9 @@ public class PlaybackService extends Service {
 
     private MediaSession mediaSession;
     private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
+    private long lastPositionUpdateAt = 0L;
+    private long lastAutoNextAt = 0L;
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
 
@@ -83,6 +88,14 @@ public class PlaybackService extends Service {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService coverExecutor = Executors.newSingleThreadExecutor();
 
+    private final Runnable autoNextWatchdog = new Runnable() {
+        @Override
+        public void run() {
+            checkAutoNext();
+            mainHandler.postDelayed(this, 2500);
+        }
+    };
+
     private final AudioManager.OnAudioFocusChangeListener focusListener = new AudioManager.OnAudioFocusChangeListener() {
         @Override
         public void onAudioFocusChange(int change) {
@@ -99,6 +112,7 @@ public class PlaybackService extends Service {
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
         createChannel();
         createMediaSession();
+        mainHandler.postDelayed(autoNextWatchdog, 2500);
     }
 
     private void createChannel() {
@@ -179,6 +193,7 @@ public class PlaybackService extends Service {
         if (ACTION_TOGGLE.equals(action)) {
             playing = !playing;
             if (!playing) releaseWakeLock();
+            else lastPositionUpdateAt = SystemClock.elapsedRealtime();
             sendAction(ACTION_TOGGLE);
             updateUi();
             return;
@@ -186,6 +201,7 @@ public class PlaybackService extends Service {
 
         if (ACTION_PLAY.equals(action)) {
             playing = true;
+            lastPositionUpdateAt = SystemClock.elapsedRealtime();
             sendAction(ACTION_PLAY);
             updateUi();
             return;
@@ -235,9 +251,7 @@ public class PlaybackService extends Service {
         if (ACTION_SEEK.equals(action)) {
             position = Math.max(0L, intent.getLongExtra(EXTRA_POSITION, position));
             if (duration > 0) position = Math.min(position, duration);
-            Intent seek = new Intent(ACTION_SEEK).setPackage(getPackageName());
-            seek.putExtra(EXTRA_POSITION, position);
-            sendBroadcast(seek);
+            sendAction(ACTION_SEEK, position);
             updateUi();
             return;
         }
@@ -268,6 +282,8 @@ public class PlaybackService extends Service {
             liked = intent.getBooleanExtra("liked", liked);
             disliked = intent.getBooleanExtra("disliked", disliked);
             playing = intent.getBooleanExtra("playing", ACTION_START.equals(action));
+            lastPositionUpdateAt = SystemClock.elapsedRealtime();
+            if (position < 5000L) lastAutoNextAt = 0L;
             if (playing) {
                 if (!foregroundStarted) startForegroundCompat();
                 acquireWakeLock();
@@ -284,7 +300,14 @@ public class PlaybackService extends Service {
     }
 
     private void sendAction(String action) {
-        sendBroadcast(new Intent(action).setPackage(getPackageName()));
+        sendAction(action, 0L);
+    }
+
+    private void sendAction(String action, long position) {
+        if (WebBridge.dispatch(action, position)) return;
+        Intent intent = new Intent(action).setPackage(getPackageName());
+        if (ACTION_SEEK.equals(action)) intent.putExtra(EXTRA_POSITION, position);
+        sendBroadcast(intent);
     }
 
     private void startForegroundCompat() {
@@ -349,6 +372,10 @@ public class PlaybackService extends Service {
                 .setShowActionsInCompactView(2, 3, 4);
         builder.setStyle(style);
 
+        if (shownDuration > 0) {
+            builder.setProgress(1000, progress, false);
+        }
+
         return builder.build();
     }
 
@@ -394,6 +421,7 @@ public class PlaybackService extends Service {
 
     private void loadCover(String url) {
         if (url == null) url = "";
+        if (url.startsWith("data:") || url.startsWith("blob:")) return;
         if (url.equals(coverBitmapUrl) && coverBitmap != null) return;
         if (url.isEmpty()) {
             coverBitmap = null;
@@ -446,6 +474,11 @@ public class PlaybackService extends Service {
     }
 
     private byte[] readCoverBytes(String url) throws Exception {
+        String source = url == null ? "" : url.trim();
+        if (source.startsWith("/")) source = "https://uncutmusic.vercel.app" + source;
+        else if (source.startsWith("//")) source = "https:" + source;
+        if (source.startsWith("data:") || source.startsWith("blob:")) return null;
+        url = source;
         InputStream input = null;
         HttpURLConnection connection = null;
         try {
@@ -543,12 +576,26 @@ public class PlaybackService extends Service {
     }
 
     private void acquireWakeLock() {
-        if (wakeLock != null && wakeLock.isHeld()) return;
-        PowerManager manager = (PowerManager) getSystemService(POWER_SERVICE);
-        if (manager == null) return;
-        wakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "UNCUT:playback");
-        wakeLock.setReferenceCounted(false);
-        wakeLock.acquire(6 * 60 * 60 * 1000L);
+        if (wakeLock == null) {
+            PowerManager manager = (PowerManager) getSystemService(POWER_SERVICE);
+            if (manager != null) {
+                wakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "UNCUT:playback");
+                wakeLock.setReferenceCounted(false);
+            }
+        }
+        if (wakeLock != null && !wakeLock.isHeld()) {
+            wakeLock.acquire(6 * 60 * 60 * 1000L);
+        }
+        if (wifiLock == null) {
+            WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            if (wifi != null) {
+                wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "UNCUT:wifi");
+                wifiLock.setReferenceCounted(false);
+            }
+        }
+        if (wifiLock != null && !wifiLock.isHeld()) {
+            wifiLock.acquire();
+        }
     }
 
     private void releaseWakeLock() {
@@ -556,6 +603,20 @@ public class PlaybackService extends Service {
             wakeLock.release();
         }
         wakeLock = null;
+        if (wifiLock != null && wifiLock.isHeld()) {
+            wifiLock.release();
+        }
+        wifiLock = null;
+    }
+
+    private void checkAutoNext() {
+        if (!playing || duration < 15000L) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastPositionUpdateAt < 5000L) return;
+        if (position < duration - 3000L) return;
+        if (now - lastAutoNextAt < 15000L) return;
+        lastAutoNextAt = now;
+        sendAction(ACTION_NEXT);
     }
 
     private void stopPlayback() {
@@ -587,6 +648,8 @@ public class PlaybackService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        mainHandler.removeCallbacks(autoNextWatchdog);
+        mainHandler.removeCallbacksAndMessages(null);
         coverExecutor.shutdownNow();
         if (mediaSession != null) {
             mediaSession.release();
