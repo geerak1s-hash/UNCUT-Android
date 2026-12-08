@@ -12,8 +12,8 @@ android {
         applicationId "com.uncut.music"
         minSdk 24
         targetSdk 36
-        versionCode 3
-        versionName "2.0.0"
+        versionCode 4
+        versionName "2.0.1"
     }
 
     signingConfigs {
@@ -46,25 +46,83 @@ dependencies {
 def offlineTracks = [
     [id: "1214935", file: "1214935.mp3"],
     [id: "1161940", file: "1161940.mp3"],
-    [id: "1165005", file: "1165005.mp3"],
-    [id: "1204669", file: "1204669.mp3"],
-    [id: "1141572", file: "1141572.mp3"],
-    [id: "1129271", file: "1129271.mp3"],
-    [id: "1480482", file: "1480482.mp3"],
-    [id: "1194315", file: "1194315.mp3"],
-    [id: "26736", file: "26736.mp3"],
-    [id: "354778", file: "354778.mp3"],
-    [id: "1932670", file: "1932670.mp3"],
-    [id: "1157362", file: "1157362.mp3"]
+    [id: "1165005", file: "1165005.mp3"]
 ]
 
+def textureThemes = [
+    "ember": [[0x2a, 0x12, 0x08], [0xff, 0x9a, 0x62]],
+    "ocean": [[0x03, 0x14, 0x1e], [0x5f, 0xd4, 0xff]],
+    "violet": [[0x14, 0x0a, 0x2a], [0xc4, 0xa7, 0xff]],
+    "forest": [[0x08, 0x18, 0x0a], [0x9f, 0xd6, 0x8a]],
+    "gold": [[0x1a, 0x14, 0x06], [0xf2, 0xc9, 0x4c]],
+    "rose": [[0x2a, 0x0c, 0x14], [0xff, 0x9d, 0xb5]]
+]
+
+def writeIntLE(OutputStream out, int value) {
+    out.write(value & 0xFF)
+    out.write((value >> 8) & 0xFF)
+    out.write((value >> 16) & 0xFF)
+    out.write((value >> 24) & 0xFF)
+}
+
+def writeTexture(File target, int[] dark, int[] light) {
+    int size = 1500
+    int rowSize = size * 3
+    int dataSize = rowSize * size
+    int fileSize = 54 + dataSize
+    target.withOutputStream { out ->
+        out.write(0x42)
+        out.write(0x4D)
+        writeIntLE(out, fileSize)
+        writeIntLE(out, 0)
+        writeIntLE(out, 54)
+        writeIntLE(out, 40)
+        writeIntLE(out, size)
+        writeIntLE(out, size)
+        out.write(1)
+        out.write(0)
+        out.write(24)
+        out.write(0)
+        writeIntLE(out, 0)
+        writeIntLE(out, dataSize)
+        writeIntLE(out, 2835)
+        writeIntLE(out, 2835)
+        writeIntLE(out, 0)
+        writeIntLE(out, 0)
+        byte[] row = new byte[rowSize]
+        for (int y = 0; y < size; y++) {
+            int yy = size - 1 - y
+            for (int x = 0; x < size; x++) {
+                double t = (x + yy) / (double) (size * 2)
+                int r = (int) (dark[0] + (light[0] - dark[0]) * t)
+                int g = (int) (dark[1] + (light[1] - dark[1]) * t)
+                int b = (int) (dark[2] + (light[2] - dark[2]) * t)
+                int noise = ((x * 73856093) ^ (yy * 19349663)) & 15
+                r = Math.max(0, Math.min(255, r + noise - 7))
+                g = Math.max(0, Math.min(255, g + noise - 7))
+                b = Math.max(0, Math.min(255, b + noise - 7))
+                int i = x * 3
+                row[i] = (byte) b
+                row[i + 1] = (byte) g
+                row[i + 2] = (byte) r
+            }
+            out.write(row)
+        }
+    }
+}
+
 tasks.register("prepareOfflineAssets") {
-    def outDir = file("$projectDir/src/main/assets/offline")
-    outputs.dir outDir
+    def assetsDir = file("$projectDir/src/main/assets")
+    def offlineDir = file("$assetsDir/offline")
+    def textureDir = file("$assetsDir/textures")
+    outputs.dir offlineDir
+    outputs.dir textureDir
     doLast {
-        outDir.mkdirs()
+        offlineDir.mkdirs()
+        textureDir.mkdirs()
+
         offlineTracks.each { track ->
-            def target = new File(outDir, track.file)
+            def target = new File(offlineDir, track.file)
             if (target.exists() && target.length() > 200000) {
                 println "Offline asset exists: ${target.name} (${target.length()})"
                 return
@@ -77,6 +135,16 @@ tasks.register("prepareOfflineAssets") {
                 target.withOutputStream { out -> out << input }
             }
             println "Offline asset: ${target.name} (${target.length()})"
+        }
+
+        textureThemes.each { name, colors ->
+            def target = new File(textureDir, name + ".bmp")
+            if (target.exists() && target.length() > 1000000) {
+                println "Texture exists: ${target.name} (${target.length()})"
+                return
+            }
+            writeTexture(target, colors[0], colors[1])
+            println "Texture: ${target.name} (${target.length()})"
         }
     }
 }

@@ -51,7 +51,7 @@ public class WebAppInterface {
     @JavascriptInterface
     public String texture(String name) {
         try {
-            String file = "textures/" + name + ".jpg";
+            String file = "textures/" + name + ".bmp";
             InputStream input = activity.getAssets().open(file);
             input.close();
             return "https://appassets.androidplatform.net/assets/" + file;
