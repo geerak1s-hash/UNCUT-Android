@@ -178,6 +178,7 @@ public class PlaybackService extends Service {
 
         if (ACTION_TOGGLE.equals(action)) {
             playing = !playing;
+            if (!playing) releaseWakeLock();
             sendAction(ACTION_TOGGLE);
             updateUi();
             return;
@@ -192,6 +193,7 @@ public class PlaybackService extends Service {
 
         if (ACTION_PAUSE.equals(action)) {
             playing = false;
+            releaseWakeLock();
             sendAction(ACTION_PAUSE);
             updateUi();
             return;
@@ -267,11 +269,14 @@ public class PlaybackService extends Service {
             disliked = intent.getBooleanExtra("disliked", disliked);
             playing = intent.getBooleanExtra("playing", ACTION_START.equals(action));
             if (playing) {
-                startForegroundCompat();
+                if (!foregroundStarted) startForegroundCompat();
                 acquireWakeLock();
-            } else if (!foregroundStarted) {
-                stopSelf();
-                return;
+            } else {
+                releaseWakeLock();
+                if (!foregroundStarted) {
+                    stopSelf();
+                    return;
+                }
             }
             loadCover(coverUrl);
             updateUi();
@@ -480,7 +485,7 @@ public class PlaybackService extends Service {
         if (placeholderBitmap != null && key.equals(placeholderKey)) return placeholderBitmap;
         try {
             int[] colors = {0xFF1E88E5, 0xFFE53935, 0xFF8E24AA, 0xFF00897B, 0xFFF4511E, 0xFF3949AB};
-            int color = colors[Math.abs(key.hashCode()) % colors.length];
+            int color = colors[(key.hashCode() & 0x7fffffff) % colors.length];
             Bitmap bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
             canvas.drawColor(color);
