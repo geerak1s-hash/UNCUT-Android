@@ -201,12 +201,18 @@ public class MainActivity extends Activity {
                     if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
                         top = Math.max(top, insets.getDisplayCutout().getSafeInsetTop());
                     }
-                    int statusId = getResources().getIdentifier("status_bar_height", "dimen", "android");
-                    if (statusId > 0) top = Math.max(top, getResources().getDimensionPixelSize(statusId));
-                    int navId = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
-                    if (navId > 0) bottom = Math.max(bottom, getResources().getDimensionPixelSize(navId));
                 }
-                webView.setPadding(0, top, 0, bottom);
+                int statusId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+                if (statusId > 0) top = Math.max(top, getResources().getDimensionPixelSize(statusId));
+                int navId = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+                if (navId > 0) bottom = Math.max(bottom, getResources().getDimensionPixelSize(navId));
+                top += dp(10);
+                bottom += dp(4);
+                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) webView.getLayoutParams();
+                params.topMargin = top;
+                params.bottomMargin = bottom;
+                webView.setLayoutParams(params);
+                webView.setPadding(0, 0, 0, 0);
                 return insets;
             }
         });
@@ -253,6 +259,10 @@ public class MainActivity extends Activity {
 
     private void exitApp() {
         super.onBackPressed();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     @Override
