@@ -74,6 +74,9 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0b0b0c"));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        if (Build.VERSION.SDK_INT >= 26) {
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        }
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -88,6 +91,7 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
+        settings.setOffscreenPreRaster(true);
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -112,6 +116,8 @@ public class MainActivity extends Activity {
                             if (asset.endsWith(".bmp")) mime = "image/bmp";
                             else if (asset.endsWith(".mp3")) mime = "audio/mpeg";
                             else if (asset.endsWith(".json")) mime = "application/json";
+                            else if (asset.endsWith(".jpg") || asset.endsWith(".jpeg")) mime = "image/jpeg";
+                            else if (asset.endsWith(".png")) mime = "image/png";
                             return new WebResourceResponse(mime, null, input);
                         } catch (Exception err) {
                             return new WebResourceResponse(
@@ -154,6 +160,13 @@ public class MainActivity extends Activity {
             public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
                 int top = insets.getSystemWindowInsetTop();
                 int bottom = insets.getSystemWindowInsetBottom();
+                if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                    top = Math.max(top, insets.getDisplayCutout().getSafeInsetTop());
+                }
+                int statusId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+                if (statusId > 0) top = Math.max(top, getResources().getDimensionPixelSize(statusId));
+                int navId = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+                if (navId > 0) bottom = Math.max(bottom, getResources().getDimensionPixelSize(navId));
                 webView.setPadding(0, top, 0, bottom);
                 return insets;
             }

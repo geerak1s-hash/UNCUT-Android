@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id 'com.android.application'
 }
@@ -10,8 +12,8 @@ android {
         applicationId "com.uncut.music"
         minSdk 24
         targetSdk 36
-        versionCode 8
-        versionName "2.1.0"
+        versionCode 9
+        versionName "2.2.0"
     }
 
     signingConfigs {
@@ -25,8 +27,9 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
-            shrinkResources false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
     }
@@ -37,64 +40,40 @@ android {
     }
 }
 
-def textureThemes = ["ember", "ocean", "violet", "forest", "gold", "rose", "black", "gray", "red"]
-
-def writeIntLE(OutputStream out, int value) {
-    out.write(value & 0xFF)
-    out.write((value >> 8) & 0xFF)
-    out.write((value >> 16) & 0xFF)
-    out.write((value >> 24) & 0xFF)
-}
-
-def writeTexture(File target) {
-    int size = 1500
-    int rowSize = size * 3
-    int dataSize = rowSize * size
-    int fileSize = 54 + dataSize
-    target.withOutputStream { out ->
-        out.write(0x42)
-        out.write(0x4D)
-        writeIntLE(out, fileSize)
-        writeIntLE(out, 0)
-        writeIntLE(out, 54)
-        writeIntLE(out, 40)
-        writeIntLE(out, size)
-        writeIntLE(out, size)
-        out.write(1)
-        out.write(0)
-        out.write(24)
-        out.write(0)
-        writeIntLE(out, 0)
-        writeIntLE(out, dataSize)
-        writeIntLE(out, 2835)
-        writeIntLE(out, 2835)
-        writeIntLE(out, 0)
-        writeIntLE(out, 0)
-        byte[] buffer = new byte[1024 * 1024]
-        java.util.Random random = new java.util.Random(target.name.hashCode() * 31L + 7L)
-        int remaining = dataSize
-        while (remaining > 0) {
-            int chunk = Math.min(buffer.length, remaining)
-            random.nextBytes(buffer)
-            out.write(buffer, 0, chunk)
-            remaining -= chunk
-        }
-    }
-}
+def offlineTracks = [
+    [id: "1214935", file: "1214935.mp3", cover: "https://usercontent.jamendo.com?type=album&id=145774&width=600&trackid=1214935"],
+    [id: "1204669", file: "1204669.mp3", cover: "https://usercontent.jamendo.com?type=album&id=144705&width=600&trackid=1204669"],
+    [id: "1129271", file: "1129271.mp3", cover: "https://usercontent.jamendo.com?type=album&id=135310&width=600&trackid=1129271"],
+    [id: "1161940", file: "1161940.mp3", cover: "https://usercontent.jamendo.com?type=album&id=139585&width=600&trackid=1161940"],
+    [id: "1141572", file: "1141572.mp3", cover: "https://usercontent.jamendo.com?type=album&id=136930&width=600&trackid=1141572"],
+    [id: "1165005", file: "1165005.mp3", cover: "https://usercontent.jamendo.com?type=album&id=140048&width=600&trackid=1165005"]
+]
 
 tasks.register("prepareOfflineAssets") {
-    def textureDir = file("$projectDir/src/main/assets/textures")
-    outputs.dir textureDir
+    def offlineDir = file("$projectDir/src/main/assets/offline")
+    def coverDir = file("$offlineDir/covers")
+    outputs.dir offlineDir
     doLast {
-        textureDir.mkdirs()
-        textureThemes.each { name ->
-            def target = new File(textureDir, name + ".bmp")
-            if (target.exists() && target.length() > 1000000) {
-                println "Texture exists: ${target.name} (${target.length()})"
-                return
+        offlineDir.mkdirs()
+        coverDir.mkdirs()
+        offlineTracks.each { track ->
+            def target = new File(offlineDir, track.file)
+            if (!target.exists() || target.length() < 200000) {
+                def api = "https://api.jamendo.com/v3.0/tracks/?client_id=7d55bd10&format=json&audioformat=mp32&id=${track.id}"
+                def json = new JsonSlurper().parseText(new URL(api).getText("UTF-8"))
+                def audio = json.results && json.results[0] ? json.results[0].audio : null
+                if (!audio) throw new GradleException("Jamendo: no audio for ${track.id}")
+                new URL(audio).withInputStream { input ->
+                    target.withOutputStream { out -> out << input }
+                }
             }
-            writeTexture(target)
-            println "Texture: ${target.name} (${target.length()})"
+            def cover = new File(coverDir, track.id + ".jpg")
+            if (!cover.exists() || cover.length() < 1000) {
+                new URL(track.cover).withInputStream { input ->
+                    cover.withOutputStream { out -> out << input }
+                }
+            }
+            println "Offline: ${target.name} (${target.length()}), cover ${cover.length()}"
         }
     }
 }
