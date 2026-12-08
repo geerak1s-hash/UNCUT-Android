@@ -2,8 +2,6 @@ pluginManagement {
     repositories {
         google()
         maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
-        maven { url 'https://repo1.maven.org/maven2' }
-        mavenCentral()
         gradlePluginPortal()
     }
 }
@@ -13,8 +11,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
-        maven { url 'https://repo1.maven.org/maven2' }
-        mavenCentral()
     }
 }
 
