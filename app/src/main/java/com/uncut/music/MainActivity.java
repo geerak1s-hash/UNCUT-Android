@@ -47,6 +47,17 @@ public class MainActivity extends Activity {
                 js = "window.UM && UM.bus && UM.bus.emit('media:next')";
             } else if (PlaybackService.ACTION_PREV.equals(action)) {
                 js = "window.UM && UM.bus && UM.bus.emit('media:prev')";
+            } else if (PlaybackService.ACTION_LIKE.equals(action)) {
+                js = "window.UM && UM.bus && UM.bus.emit('media:like')";
+            } else if (PlaybackService.ACTION_DISLIKE.equals(action)) {
+                js = "window.UM && UM.bus && UM.bus.emit('media:dislike')";
+            } else if (PlaybackService.ACTION_REWIND.equals(action)) {
+                js = "window.UM && UM.bus && UM.bus.emit('media:rewind')";
+            } else if (PlaybackService.ACTION_SEEK.equals(action)) {
+                long position = intent.getLongExtra(PlaybackService.EXTRA_POSITION, 0L);
+                js = "window.UM && UM.bus && UM.bus.emit('media:seek',{position:" + position + "})";
+            } else if (PlaybackService.ACTION_STOP.equals(action)) {
+                js = "window.UM && UM.bus && UM.bus.emit('media:stop')";
             }
             if (js != null) webView.evaluateJavascript(js, null);
         }
@@ -180,6 +191,11 @@ public class MainActivity extends Activity {
         filter.addAction(PlaybackService.ACTION_PAUSE);
         filter.addAction(PlaybackService.ACTION_NEXT);
         filter.addAction(PlaybackService.ACTION_PREV);
+        filter.addAction(PlaybackService.ACTION_LIKE);
+        filter.addAction(PlaybackService.ACTION_DISLIKE);
+        filter.addAction(PlaybackService.ACTION_REWIND);
+        filter.addAction(PlaybackService.ACTION_SEEK);
+        filter.addAction(PlaybackService.ACTION_STOP);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(mediaReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {

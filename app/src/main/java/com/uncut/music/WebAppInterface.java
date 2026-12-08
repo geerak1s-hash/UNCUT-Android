@@ -4,6 +4,8 @@ import android.content.Intent;
 import android.os.Build;
 import android.webkit.JavascriptInterface;
 
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
@@ -15,20 +17,50 @@ public class WebAppInterface {
     }
 
     @JavascriptInterface
-    public void setPlaying(boolean playing, String title, String artist) {
-        Intent intent = new Intent(activity, PlaybackService.class);
-        intent.setAction(playing ? PlaybackService.ACTION_START : PlaybackService.ACTION_STOP);
-        intent.putExtra("title", title == null ? "" : title);
-        intent.putExtra("artist", artist == null ? "" : artist);
-        if (playing) {
-            if (Build.VERSION.SDK_INT >= 26) {
-                activity.startForegroundService(intent);
+    public void updatePlayback(String json) {
+        try {
+            JSONObject data = new JSONObject(json == null ? "{}" : json);
+            boolean playing = data.optBoolean("playing", false);
+            Intent intent = new Intent(activity, PlaybackService.class);
+            intent.setAction(PlaybackService.ACTION_UPDATE);
+            intent.putExtra("playing", playing);
+            intent.putExtra("title", data.optString("title", ""));
+            intent.putExtra("artist", data.optString("artist", ""));
+            intent.putExtra("cover", data.optString("cover", ""));
+            intent.putExtra("position", data.optLong("position", 0L));
+            intent.putExtra("duration", data.optLong("duration", 0L));
+            intent.putExtra("liked", data.optBoolean("liked", false));
+            intent.putExtra("disliked", data.optBoolean("disliked", false));
+            if (playing && !PlaybackService.isRunning()) {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    activity.startForegroundService(intent);
+                } else {
+                    activity.startService(intent);
+                }
             } else {
                 activity.startService(intent);
             }
-        } else {
-            activity.startService(intent);
+        } catch (Exception ignored) {
         }
+    }
+
+    @JavascriptInterface
+    public void setPlaying(boolean playing, String title, String artist) {
+        try {
+            JSONObject data = new JSONObject();
+            data.put("playing", playing);
+            data.put("title", title == null ? "" : title);
+            data.put("artist", artist == null ? "" : artist);
+            updatePlayback(data.toString());
+        } catch (Exception ignored) {
+        }
+    }
+
+    @JavascriptInterface
+    public void stopPlayback() {
+        Intent intent = new Intent(activity, PlaybackService.class);
+        intent.setAction(PlaybackService.ACTION_STOP);
+        activity.startService(intent);
     }
 
     @JavascriptInterface
