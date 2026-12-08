@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id 'com.android.application'
 }
@@ -10,8 +12,8 @@ android {
         applicationId "com.uncut.music"
         minSdk 24
         targetSdk 36
-        versionCode 2
-        versionName "1.1.0"
+        versionCode 3
+        versionName "2.0.0"
     }
 
     signingConfigs {
@@ -35,4 +37,50 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.12.1"
+}
+
+def offlineTracks = [
+    [id: "1214935", file: "1214935.mp3"],
+    [id: "1161940", file: "1161940.mp3"],
+    [id: "1165005", file: "1165005.mp3"],
+    [id: "1204669", file: "1204669.mp3"],
+    [id: "1141572", file: "1141572.mp3"],
+    [id: "1129271", file: "1129271.mp3"],
+    [id: "1480482", file: "1480482.mp3"],
+    [id: "1194315", file: "1194315.mp3"],
+    [id: "26736", file: "26736.mp3"],
+    [id: "354778", file: "354778.mp3"],
+    [id: "1932670", file: "1932670.mp3"],
+    [id: "1157362", file: "1157362.mp3"]
+]
+
+tasks.register("prepareOfflineAssets") {
+    def outDir = file("$projectDir/src/main/assets/offline")
+    outputs.dir outDir
+    doLast {
+        outDir.mkdirs()
+        offlineTracks.each { track ->
+            def target = new File(outDir, track.file)
+            if (target.exists() && target.length() > 200000) {
+                println "Offline asset exists: ${target.name} (${target.length()})"
+                return
+            }
+            def api = "https://api.jamendo.com/v3.0/tracks/?client_id=7d55bd10&format=json&audioformat=mp32&id=${track.id}"
+            def json = new JsonSlurper().parseText(new URL(api).getText("UTF-8"))
+            def audio = json.results && json.results[0] ? json.results[0].audio : null
+            if (!audio) throw new GradleException("Jamendo: no audio for ${track.id}")
+            new URL(audio).withInputStream { input ->
+                target.withOutputStream { out -> out << input }
+            }
+            println "Offline asset: ${target.name} (${target.length()})"
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("prepareOfflineAssets")
 }
