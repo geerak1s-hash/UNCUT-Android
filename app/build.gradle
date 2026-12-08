@@ -12,8 +12,8 @@ android {
         applicationId "com.uncut.music"
         minSdk 24
         targetSdk 36
-        versionCode 4
-        versionName "2.0.1"
+        versionCode 5
+        versionName "2.0.2"
     }
 
     signingConfigs {
@@ -89,24 +89,14 @@ def writeTexture(File target, int[] dark, int[] light) {
         writeIntLE(out, 2835)
         writeIntLE(out, 0)
         writeIntLE(out, 0)
-        byte[] row = new byte[rowSize]
-        for (int y = 0; y < size; y++) {
-            int yy = size - 1 - y
-            for (int x = 0; x < size; x++) {
-                double t = (x + yy) / (double) (size * 2)
-                int r = (int) (dark[0] + (light[0] - dark[0]) * t)
-                int g = (int) (dark[1] + (light[1] - dark[1]) * t)
-                int b = (int) (dark[2] + (light[2] - dark[2]) * t)
-                int noise = ((x * 73856093) ^ (yy * 19349663)) & 15
-                r = Math.max(0, Math.min(255, r + noise - 7))
-                g = Math.max(0, Math.min(255, g + noise - 7))
-                b = Math.max(0, Math.min(255, b + noise - 7))
-                int i = x * 3
-                row[i] = (byte) b
-                row[i + 1] = (byte) g
-                row[i + 2] = (byte) r
-            }
-            out.write(row)
+        byte[] buffer = new byte[1024 * 1024]
+        java.util.Random random = new java.util.Random(target.name.hashCode() * 31L + 7L)
+        int remaining = dataSize
+        while (remaining > 0) {
+            int chunk = Math.min(buffer.length, remaining)
+            random.nextBytes(buffer)
+            out.write(buffer, 0, chunk)
+            remaining -= chunk
         }
     }
 }
