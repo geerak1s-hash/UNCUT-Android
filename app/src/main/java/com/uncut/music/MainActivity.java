@@ -19,15 +19,15 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
-import androidx.webkit.WebViewAssetLoader;
-import androidx.webkit.WebViewClientCompat;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 
 public class MainActivity extends Activity {
     private static final String START_URL = "https://uncutmusic.vercel.app/";
     private WebView webView;
-    private WebViewAssetLoader assetLoader;
 
     private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
         @Override
@@ -97,16 +97,27 @@ public class MainActivity extends Activity {
             }
         });
 
-        assetLoader = new WebViewAssetLoader.Builder()
-                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-                .build();
-
-        webView.setWebViewClient(new WebViewClientCompat() {
+        webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (uri != null && "appassets.androidplatform.net".equals(uri.getHost())) {
-                    return assetLoader.shouldInterceptRequest(uri);
+                    String path = uri.getPath();
+                    if (path != null && path.startsWith("/assets/")) {
+                        String asset = path.substring("/assets/".length());
+                        try {
+                            InputStream input = MainActivity.this.getAssets().open(asset);
+                            String mime = "application/octet-stream";
+                            if (asset.endsWith(".bmp")) mime = "image/bmp";
+                            else if (asset.endsWith(".mp3")) mime = "audio/mpeg";
+                            else if (asset.endsWith(".json")) mime = "application/json";
+                            return new WebResourceResponse(mime, null, input);
+                        } catch (Exception err) {
+                            return new WebResourceResponse(
+                                    "text/plain", "UTF-8", 404, "Not Found",
+                                    null, new ByteArrayInputStream(new byte[0]));
+                        }
+                    }
                 }
                 return super.shouldInterceptRequest(view, request);
             }
