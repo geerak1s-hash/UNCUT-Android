@@ -1,0 +1,171 @@
+package com.uncut.music;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+public class MainActivity extends Activity {
+    private static final String START_URL = "https://uncutmusic.vercel.app/";
+    private WebView webView;
+
+    private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || webView == null) return;
+            String action = intent.getAction();
+            String js = null;
+            if (PlaybackService.ACTION_TOGGLE.equals(action)) {
+                js = "window.UM && UM.player && UM.player.toggle()";
+            } else if (PlaybackService.ACTION_PLAY.equals(action)) {
+                js = "window.UM && UM.player && UM.player.play()";
+            } else if (PlaybackService.ACTION_PAUSE.equals(action)) {
+                js = "window.UM && UM.player && UM.player.pause()";
+            } else if (PlaybackService.ACTION_NEXT.equals(action)) {
+                js = "window.UM && UM.bus && UM.bus.emit('media:next')";
+            } else if (PlaybackService.ACTION_PREV.equals(action)) {
+                js = "window.UM && UM.bus && UM.bus.emit('media:prev')";
+            }
+            if (js != null) webView.evaluateJavascript(js, null);
+        }
+    };
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        Window window = getWindow();
+        window.setStatusBarColor(Color.parseColor("#0b0b0c"));
+        window.setNavigationBarColor(Color.parseColor("#0b0b0c"));
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.setNavigationBarContrastEnforced(false);
+        }
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 10);
+        }
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0b0b0c"));
+
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor("#0b0b0c"));
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                if (Build.VERSION.SDK_INT >= 21) {
+                    request.grant(request.getResources());
+                }
+            }
+        });
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                String host = uri.getHost();
+                if (host == null) return false;
+                if (host.endsWith("uncutmusic.vercel.app") ||
+                        host.endsWith("soundcloud.com") ||
+                        host.endsWith("sndcdn.com") ||
+                        host.endsWith("soundcloud.cloud")) {
+                    return false;
+                }
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception ignored) {
+                }
+                return true;
+            }
+        });
+
+        webView.addJavascriptInterface(new WebAppInterface(this), "UncutAndroid");
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(PlaybackService.ACTION_TOGGLE);
+        filter.addAction(PlaybackService.ACTION_PLAY);
+        filter.addAction(PlaybackService.ACTION_PAUSE);
+        filter.addAction(PlaybackService.ACTION_NEXT);
+        filter.addAction(PlaybackService.ACTION_PREV);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(mediaReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(mediaReceiver, filter);
+        }
+
+        webView.loadUrl(START_URL);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) webView.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // Не вызываем webView.onPause(): звук должен продолжаться в фоне.
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            unregisterReceiver(mediaReceiver);
+        } catch (Exception ignored) {
+        }
+        if (webView != null) {
+            webView.loadUrl("about:blank");
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+}
