@@ -12,8 +12,8 @@ android {
         applicationId "com.uncut.music"
         minSdk 24
         targetSdk 36
-        versionCode 5
-        versionName "2.0.2"
+        versionCode 4
+        versionName "2.0.1"
     }
 
     signingConfigs {
@@ -43,11 +43,7 @@ dependencies {
     implementation "androidx.webkit:webkit:1.12.1"
 }
 
-def offlineTracks = [
-    [id: "1214935", file: "1214935.mp3"],
-    [id: "1161940", file: "1161940.mp3"],
-    [id: "1165005", file: "1165005.mp3"]
-]
+def offlineTracks = []
 
 def textureThemes = [
     "ember": [[0x2a, 0x12, 0x08], [0xff, 0x9a, 0x62]],
@@ -55,7 +51,10 @@ def textureThemes = [
     "violet": [[0x14, 0x0a, 0x2a], [0xc4, 0xa7, 0xff]],
     "forest": [[0x08, 0x18, 0x0a], [0x9f, 0xd6, 0x8a]],
     "gold": [[0x1a, 0x14, 0x06], [0xf2, 0xc9, 0x4c]],
-    "rose": [[0x2a, 0x0c, 0x14], [0xff, 0x9d, 0xb5]]
+    "rose": [[0x2a, 0x0c, 0x14], [0xff, 0x9d, 0xb5]],
+    "black": [[0x00, 0x00, 0x00], [0x55, 0x55, 0x55]],
+    "gray": [[0x10, 0x11, 0x13], [0x7a, 0x82, 0x90]],
+    "red": [[0x1a, 0x03, 0x05], [0xff, 0x5c, 0x63]]
 ]
 
 def writeIntLE(OutputStream out, int value) {
@@ -89,14 +88,24 @@ def writeTexture(File target, int[] dark, int[] light) {
         writeIntLE(out, 2835)
         writeIntLE(out, 0)
         writeIntLE(out, 0)
-        byte[] buffer = new byte[1024 * 1024]
-        java.util.Random random = new java.util.Random(target.name.hashCode() * 31L + 7L)
-        int remaining = dataSize
-        while (remaining > 0) {
-            int chunk = Math.min(buffer.length, remaining)
-            random.nextBytes(buffer)
-            out.write(buffer, 0, chunk)
-            remaining -= chunk
+        byte[] row = new byte[rowSize]
+        for (int y = 0; y < size; y++) {
+            int yy = size - 1 - y
+            for (int x = 0; x < size; x++) {
+                double t = (x + yy) / (double) (size * 2)
+                int r = (int) (dark[0] + (light[0] - dark[0]) * t)
+                int g = (int) (dark[1] + (light[1] - dark[1]) * t)
+                int b = (int) (dark[2] + (light[2] - dark[2]) * t)
+                int noise = ((x * 73856093) ^ (yy * 19349663)) & 15
+                r = Math.max(0, Math.min(255, r + noise - 7))
+                g = Math.max(0, Math.min(255, g + noise - 7))
+                b = Math.max(0, Math.min(255, b + noise - 7))
+                int i = x * 3
+                row[i] = (byte) b
+                row[i + 1] = (byte) g
+                row[i + 2] = (byte) r
+            }
+            out.write(row)
         }
     }
 }
