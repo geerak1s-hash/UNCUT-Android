@@ -69,8 +69,16 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();
-        window.setStatusBarColor(Color.parseColor("#0b0b0c"));
-        window.setNavigationBarColor(Color.parseColor("#0b0b0c"));
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false);
+        } else {
+            window.getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
+                            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
         if (Build.VERSION.SDK_INT >= 29) {
             window.setNavigationBarContrastEnforced(false);
         }
@@ -85,6 +93,7 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0b0b0c"));
+        webView.setFitsSystemWindows(false);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         if (Build.VERSION.SDK_INT >= 26) {
             webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
@@ -95,7 +104,7 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setLoadWithOverviewMode(true);
+        settings.setLoadWithOverviewMode(false);
         settings.setUseWideViewPort(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -103,6 +112,7 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
+        settings.setTextZoom(100);
         settings.setOffscreenPreRaster(true);
 
         webView.setWebChromeClient(new WebChromeClient() {
@@ -142,6 +152,12 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageFinished(WebView view, String url) {
+                view.evaluateJavascript("document.documentElement.classList.add('uncut-android')", null);
+                super.onPageFinished(view, url);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String host = uri.getHost();
@@ -162,23 +178,34 @@ public class MainActivity extends Activity {
         });
 
         webView.addJavascriptInterface(new WebAppInterface(this), "UncutAndroid");
+        WebBridge.attach(this, webView);
         root.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
 
+        root.setFitsSystemWindows(false);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
-                int top = insets.getSystemWindowInsetTop();
-                int bottom = insets.getSystemWindowInsetBottom();
-                if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
-                    top = Math.max(top, insets.getDisplayCutout().getSafeInsetTop());
+                int top;
+                int bottom;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets bars = insets.getInsets(
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                    top = bars.top;
+                    bottom = bars.bottom;
+                } else {
+                    top = insets.getSystemWindowInsetTop();
+                    bottom = insets.getSystemWindowInsetBottom();
+                    if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                        top = Math.max(top, insets.getDisplayCutout().getSafeInsetTop());
+                    }
+                    int statusId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+                    if (statusId > 0) top = Math.max(top, getResources().getDimensionPixelSize(statusId));
+                    int navId = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+                    if (navId > 0) bottom = Math.max(bottom, getResources().getDimensionPixelSize(navId));
                 }
-                int statusId = getResources().getIdentifier("status_bar_height", "dimen", "android");
-                if (statusId > 0) top = Math.max(top, getResources().getDimensionPixelSize(statusId));
-                int navId = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
-                if (navId > 0) bottom = Math.max(bottom, getResources().getDimensionPixelSize(navId));
                 webView.setPadding(0, top, 0, bottom);
                 return insets;
             }
@@ -231,13 +258,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (webView != null) webView.onResume();
+        if (webView != null) {
+            webView.onResume();
+            webView.resumeTimers();
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         // Не вызываем webView.onPause(): звук должен продолжаться в фоне.
+        if (webView != null) webView.resumeTimers();
     }
 
     @Override
@@ -246,6 +277,7 @@ public class MainActivity extends Activity {
             unregisterReceiver(mediaReceiver);
         } catch (Exception ignored) {
         }
+        WebBridge.detach(this);
         if (webView != null) {
             webView.loadUrl("about:blank");
             webView.destroy();
