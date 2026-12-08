@@ -120,7 +120,6 @@ public class PlaybackService extends Service {
             playing = true;
             startForegroundCompat();
             acquireWakeLock();
-            requestFocus();
             updateMediaSession();
             return START_NOT_STICKY;
         }
@@ -240,7 +239,6 @@ public class PlaybackService extends Service {
                     .build());
             mediaSession.setActive(false);
         }
-        abandonFocus();
         releaseWakeLock();
         if (Build.VERSION.SDK_INT >= 24) {
             stopForeground(STOP_FOREGROUND_REMOVE);
@@ -263,7 +261,6 @@ public class PlaybackService extends Service {
             mediaSession.release();
             mediaSession = null;
         }
-        abandonFocus();
         releaseWakeLock();
         super.onDestroy();
     }
