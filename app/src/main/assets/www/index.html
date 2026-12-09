@@ -25,10 +25,13 @@
       var type = response.headers.get("content-type") || "";
       if (type.indexOf("application/json") !== 0) return response;
       return response.clone().json().then(function (data) {
+        var headers = new Headers(response.headers);
+        headers.delete("content-encoding");
+        headers.delete("content-length");
         return new Response(JSON.stringify(fix(data)), {
           status: response.status,
           statusText: response.statusText,
-          headers: response.headers
+          headers: headers
         });
       }).catch(function () { return response; });
     });
