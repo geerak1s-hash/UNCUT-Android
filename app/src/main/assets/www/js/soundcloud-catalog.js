@@ -6,7 +6,7 @@
   var KEY = "soundcloudTracksV1";
   var BROKEN_KEY = "soundcloudBrokenV1";
   var BULK_KEY = "soundcloudBulkV1";
-  var MAX_CACHE = 8000;
+  var MAX_CACHE = 2500;
   var bootstrapping = false;
   var searchCache = {};
   var artistCache = {};
@@ -314,6 +314,7 @@
   function init() {
     var saved = UM.store.get(KEY, []);
     if (Array.isArray(saved) && saved.length) {
+      saved = saved.slice(0, MAX_CACHE);
       UM.catalog.addTracks(
         saved
           .filter(function (track) {

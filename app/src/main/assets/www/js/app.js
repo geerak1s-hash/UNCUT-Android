@@ -239,36 +239,17 @@
     loadTheme();
 
     UM.catalog.init();
-    if (UM.sharedCatalog) {
-      try { UM.sharedCatalog.init(); } catch (err) {}
-      try { UM.sharedCatalog.load(); } catch (err) {}
-    }
-    if (UM.remoteCatalog) {
-      try { UM.remoteCatalog.init(); } catch (err) {}
-    }
-    if (UM.soundcloud) UM.soundcloud.init();
     if (UM.downloads) UM.downloads.init();
     if (UM.premium) UM.premium.init();
-    loadOfflineBundled();
     if (UM.playlists) UM.playlists.init();
     UM.player.init();
     if (UM.trackVisual) {
       UM.bus.on("track:change", function (event) {
         try { UM.trackVisual.apply(event && event.track); } catch (err) {}
+        animateTrackSwitch();
       });
     }
     UM.stats.init();
-
-    // Сначала поднимаем локальные файлы из IndexedDB, чтобы восстановить
-    // очередь и последний трек, даже если он был импортирован.
-    try {
-      await UM.importer.init();
-    } catch (err) {
-      console.warn("[importer:init]", err);
-    }
-
-    UM.jamendo.init();
-    UM.audius.init();
     UM.wave.init();
 
     cacheElements();
@@ -309,6 +290,25 @@
     restoreSession();
     setupBackButton();
     hideBootSplash();
+
+    setTimeout(function () {
+      if (UM.soundcloud) { try { UM.soundcloud.init(); } catch (err) {} }
+    }, 120);
+    setTimeout(function () {
+      if (UM.sharedCatalog) {
+        try { UM.sharedCatalog.init(); } catch (err) {}
+        try { UM.sharedCatalog.load(); } catch (err) {}
+      }
+      if (UM.remoteCatalog) { try { UM.remoteCatalog.init(); } catch (err) {} }
+    }, 300);
+    setTimeout(function () {
+      try { UM.importer.init(); } catch (err) {}
+      loadOfflineBundled();
+    }, 520);
+    setTimeout(function () {
+      if (UM.jamendo) UM.jamendo.init();
+      if (UM.audius) UM.audius.init();
+    }, 760);
 
     if (location.hash === "#premium") {
       setTimeout(function () {
@@ -697,10 +697,11 @@
         ids.push(track.id);
       }
     });
-    if (ids.length) UM.soundcloud.backfill(ids.slice(0, 150));
+    if (ids.length) UM.soundcloud.backfill(ids.slice(0, 40));
   }
 
   function hydrateCovers() {
+    return;
     var images = U.$$("img.cover-img[data-cover-src]");
     if (!("IntersectionObserver" in window)) {
       images.forEach(function (img) {
@@ -781,9 +782,6 @@
       img.removeAttribute("src");
     }
 
-    if (real && !coverLoaded[real] && !coverFailed[real]) {
-      preloadCover(real, null, true);
-    }
     if (track && track.source === "soundcloud" && !real && UM.soundcloud && UM.soundcloud.backfill) {
       UM.soundcloud.backfill([track.id]);
     }
@@ -1057,12 +1055,20 @@
     document.documentElement.style.setProperty("--vol", volLevel);
   }
 
+  var volumeFrame = 0;
+  var volumePointerY = 0;
+
   function setVolumeFromPointer(clientY) {
-    if (!el.volTrack) return;
-    var rect = el.volTrack.getBoundingClientRect();
-    if (!rect.height) return;
-    var ratio = 1 - (clientY - rect.top) / rect.height;
-    UM.player.setVolume(U.clamp(ratio, 0, 1));
+    volumePointerY = clientY;
+    if (volumeFrame) return;
+    volumeFrame = requestAnimationFrame(function () {
+      volumeFrame = 0;
+      if (!el.volTrack) return;
+      var rect = el.volTrack.getBoundingClientRect();
+      if (!rect.height) return;
+      var ratio = 1 - (volumePointerY - rect.top) / rect.height;
+      UM.player.setVolume(U.clamp(ratio, 0, 1));
+    });
   }
 
   function renderSheetData() {
@@ -1498,15 +1504,30 @@
 
   var bootStartedAt = Date.now();
 
+  function animateTrackSwitch() {
+    var nodes = document.querySelectorAll(".wave-stage, .now-body, .mini-body");
+    for (var i = 0; i < nodes.length; i++) {
+      (function (node) {
+        node.classList.remove("track-switch");
+        void node.offsetWidth;
+        node.classList.add("track-switch");
+        clearTimeout(node._trackSwitchTimer);
+        node._trackSwitchTimer = setTimeout(function () {
+          node.classList.remove("track-switch");
+        }, 620);
+      })(nodes[i]);
+    }
+  }
+
   function hideBootSplash() {
     var splash = document.getElementById("bootSplash");
     if (!splash || splash.classList.contains("is-hidden")) return;
-    var wait = Math.max(0, 700 - (Date.now() - bootStartedAt));
+    var wait = Math.max(0, 450 - (Date.now() - bootStartedAt));
     setTimeout(function () {
       splash.classList.add("is-hidden");
       setTimeout(function () {
         if (splash.parentNode) splash.parentNode.removeChild(splash);
-      }, 560);
+      }, 420);
     }, wait);
   }
 
@@ -5212,8 +5233,15 @@
 
   function bindNowVolume() {
     if (!el.nowVolume) return;
+    var frame = 0;
+    var pending = 1;
     el.nowVolume.addEventListener("input", function () {
-      UM.player.setVolume(U.clamp(Number(el.nowVolume.value) / 1000, 0, 1));
+      pending = U.clamp(Number(el.nowVolume.value) / 1000, 0, 1);
+      if (frame) return;
+      frame = requestAnimationFrame(function () {
+        frame = 0;
+        UM.player.setVolume(pending);
+      });
     });
   }
 

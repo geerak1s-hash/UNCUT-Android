@@ -6943,3 +6943,110 @@ body:not(.is-playing) .now-eq i { animation-play-state: paused; transform: scale
 .now-eq i { background: var(--music-line); }
 .cover-img:not(.is-loaded) ~ .cover-glyph { display: block; }
 .cover-img { background: var(--surface-2); }
+
+/* ============================================================
+   SMOOTH BOOT — без blur, только transform/opacity
+   ============================================================ */
+
+.boot-splash {
+  transition: opacity .32s ease, visibility .32s;
+}
+.boot-splash.is-hidden {
+  transform: none;
+}
+.boot-aura {
+  filter: none;
+  animation: bootAura 2.6s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+  background: radial-gradient(circle, var(--theme-primary-soft, rgba(232, 178, 107, .22)) 0%, transparent 68%);
+}
+.boot-mark {
+  animation: none;
+  box-shadow: 0 12px 30px var(--theme-shadow, rgba(0, 0, 0, .4));
+  will-change: transform;
+}
+.boot-bars i {
+  height: 24px;
+  transform-origin: center;
+  animation: bootBarSmooth .9s ease-in-out infinite;
+}
+@keyframes bootBarSmooth {
+  0%, 100% { transform: scaleY(.33); opacity: .55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-aura, .boot-mark, .boot-bars i, .boot-logo { animation: none !important; }
+}
+
+/* ============================================================
+   VOLUME PULSE + SMOOTH SLIDER + TRACK SWITCH
+   ============================================================ */
+
+#nowSheet .now-backdrop {
+  opacity: calc(.05 + var(--vol, .8) * .30) !important;
+  filter: blur(46px) saturate(1.15) brightness(calc(.72 + var(--vol, .8) * .30)) !important;
+  transition: opacity .12s linear, filter .12s linear !important;
+}
+#nowSheet .now-panel::after {
+  opacity: calc(.02 + var(--vol, .8) * .55) !important;
+  transition: opacity .12s linear !important;
+}
+.wave-stage .wave-aura {
+  opacity: calc(.10 + var(--vol, .8) * .24) !important;
+  filter: blur(70px) saturate(1.3) brightness(calc(.78 + var(--vol, .8) * .30)) !important;
+  transition: opacity .12s linear, filter .12s linear !important;
+}
+#volumeSheet .volume-now {
+  box-shadow: 0 18px 46px rgba(255, 255, 255, calc(var(--vol, .8) * .07));
+  transition: box-shadow .12s linear;
+}
+.app { box-shadow: none; }
+
+.vol-track { touch-action: none; }
+.vol-fill, .vol-thumb {
+  transition: height .08s linear, bottom .08s linear, top .08s linear;
+  will-change: height, bottom, top;
+}
+.now-volume-range { height: 26px; }
+.now-volume-row .range::-webkit-slider-thumb { transition: transform .12s ease; }
+
+@keyframes trackFadeIn {
+  from { opacity: .25; transform: translate3d(0, 9px, 0) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+.wave-stage.track-switch .cover-lg,
+.wave-stage.track-switch .wave-meta,
+.now-body.track-switch .cover-xl,
+.now-body.track-switch .now-meta,
+.mini-body.track-switch .cover-xs,
+.mini-body.track-switch .mini-meta {
+  animation: trackFadeIn .4s cubic-bezier(.16, 1, .3, 1) both;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave-stage.track-switch .cover-lg,
+  .wave-stage.track-switch .wave-meta,
+  .now-body.track-switch .cover-xl,
+  .now-body.track-switch .now-meta,
+  .mini-body.track-switch .cover-xs,
+  .mini-body.track-switch .mini-meta { animation: none !important; }
+}
+
+/* ============================================================
+   PERFORMANCE MAX — без backdrop-filter
+   ============================================================ */
+
+.miniplayer,
+.tabbar,
+.sheet-panel,
+.sheet-backdrop,
+.topbar,
+.controls-now,
+.now-panel,
+.volume-now {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.miniplayer { background: rgba(15, 15, 17, .97); }
+.tabbar { background: rgba(15, 15, 17, .97); }
+.sheet-backdrop { background: rgba(0, 0, 0, .55); }
