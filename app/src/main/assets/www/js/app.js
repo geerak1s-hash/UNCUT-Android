@@ -284,6 +284,7 @@
     bindDownloadsEvents();
     bindPremiumEvents();
     bindSwipe();
+    bindCoverSwipe();
     bindTabDrag();
     bindLibDrag();
     bindCatalogEvents();
@@ -1580,7 +1581,7 @@
     setAvatarImage(
       el.profileBtnAvatar,
       el.profileBtnInitials,
-      telegramAvatarUrl(),
+      currentAvatarUrl(),
       currentProfileName()
     );
     loadTelegramAvatar();
@@ -4118,6 +4119,7 @@
         }
         UM.store.set(PROFILE_AVATAR_KEY, value);
         renderProfile(null);
+        renderProfileButton();
         UM.toast(value ? "Аватар обновлён" : "Аватар сброшен");
       });
     }
@@ -4715,6 +4717,87 @@
     });
 
     window.addEventListener("resize", updateTabUI);
+  }
+
+
+  function bindCoverSwipe() {
+    [el.waveCover, el.nowCover, el.miniCover].forEach(function (cover) {
+      if (!cover || cover.dataset.swipeBound) return;
+      cover.dataset.swipeBound = "1";
+
+      var startX = 0;
+      var startY = 0;
+      var dx = 0;
+      var active = false;
+      var horizontal = false;
+      var suppressClick = false;
+
+      function reset() {
+        active = false;
+        horizontal = false;
+        dx = 0;
+        cover.classList.remove("is-swiping");
+        cover.style.transform = "";
+      }
+
+      cover.addEventListener("touchstart", function (event) {
+        if (event.touches.length !== 1) return;
+        startX = event.touches[0].clientX;
+        startY = event.touches[0].clientY;
+        dx = 0;
+        active = true;
+        horizontal = false;
+        suppressClick = false;
+      }, { passive: true });
+
+      cover.addEventListener("touchmove", function (event) {
+        if (!active) return;
+        var touch = event.touches[0];
+        dx = touch.clientX - startX;
+        var dy = touch.clientY - startY;
+        if (!horizontal) {
+          if (Math.abs(dx) < 12) return;
+          if (Math.abs(dx) < Math.abs(dy) * 1.2) {
+            active = false;
+            dx = 0;
+            return;
+          }
+          horizontal = true;
+          cover.classList.add("is-swiping");
+        }
+        cover.style.transform = "translateX(" + Math.max(-72, Math.min(72, dx * 0.45)) + "px)";
+        event.stopPropagation();
+        if (event.cancelable) event.preventDefault();
+      }, { passive: false });
+
+      function finish(event) {
+        if (!active && !horizontal) return;
+        var switched = horizontal && Math.abs(dx) >= 42;
+        var direction = dx < 0 ? 1 : -1;
+        var wasHorizontal = horizontal;
+        reset();
+        if (wasHorizontal) {
+          if (event && event.cancelable) event.preventDefault();
+          if (event) event.stopPropagation();
+        }
+        if (!switched) return;
+        suppressClick = true;
+        setTimeout(function () {
+          suppressClick = false;
+        }, 400);
+        advance(direction, true);
+      }
+
+      cover.addEventListener("touchend", finish, { passive: false });
+      cover.addEventListener("touchcancel", finish, { passive: false });
+
+      cover.addEventListener("click", function (event) {
+        if (!suppressClick) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+      }, true);
+    });
   }
 
   function bindDownloadsEvents() {
