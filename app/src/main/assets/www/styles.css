@@ -6929,3 +6929,19 @@ html {
   text-transform: uppercase;
   background: transparent;
 }
+
+/* ---------- свайп по обложке: переключение трека ---------- */
+#waveCover,
+#miniCover {
+  touch-action: pan-y;
+}
+
+#nowCover {
+  touch-action: none;
+}
+
+.cover.is-swiping {
+  animation: none !important;
+  transition: none !important;
+  will-change: transform;
+}
