@@ -1,7 +1,10 @@
 package com.uncut.music;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.media.AudioManager;
 import android.os.Build;
 import android.webkit.JavascriptInterface;
@@ -67,6 +70,30 @@ public class WebAppInterface {
         Intent intent = new Intent(activity, PlaybackService.class);
         intent.setAction(PlaybackService.ACTION_STOP);
         activity.startService(intent);
+    }
+
+    @JavascriptInterface
+    public void openTelegram() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/uncutMuss_bot?start=profile"));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(intent);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @JavascriptInterface
+    public String readClipboard() {
+        try {
+            ClipboardManager manager = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (manager == null || !manager.hasPrimaryClip()) return "";
+            ClipData clip = manager.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) return "";
+            CharSequence text = clip.getItemAt(0).coerceToText(activity);
+            return text == null ? "" : text.toString();
+        } catch (Exception err) {
+            return "";
+        }
     }
 
     @JavascriptInterface

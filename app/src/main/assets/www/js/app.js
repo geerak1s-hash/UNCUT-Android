@@ -322,11 +322,13 @@
         return;
       }
       refreshTelegramProfile();
+      applyClipboardProfile();
       refreshCoverImages();
       updateLibIndicator();
     });
     window.addEventListener("focus", function () {
       refreshTelegramProfile();
+      applyClipboardProfile();
       refreshCoverImages();
       updateLibIndicator();
     });
@@ -1376,6 +1378,37 @@
       .catch(function () {});
   }
 
+
+
+  var lastClipboardProfile = "";
+
+  function applyTelegramProfile(name, username) {
+    name = String(name || "").trim();
+    username = String(username || "").replace(/^@/, "").trim();
+    if (name) UM.store.set(PROFILE_NAME_KEY, name);
+    if (username) {
+      UM.store.set(PROFILE_AVATAR_KEY, "https://t.me/i/userpic/320/" + encodeURIComponent(username) + ".jpg");
+    }
+    if (el.profileNameInput) el.profileNameInput.value = currentProfileName();
+    renderProfileButton();
+    if (state.openSheet === "profileSheet") renderProfile(null);
+    UM.toast("Профиль Telegram обновлён");
+  }
+
+  function applyClipboardProfile() {
+    try {
+      if (!window.UncutAndroid || !window.UncutAndroid.readClipboard) return false;
+      var raw = String(window.UncutAndroid.readClipboard() || "").trim();
+      if (raw.indexOf("UNCUT|") !== 0 || raw === lastClipboardProfile) return false;
+      var parts = raw.split("|");
+      if (parts.length < 3) return false;
+      lastClipboardProfile = raw;
+      applyTelegramProfile(parts[1], parts[2]);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
 
   function telegramUser() {
     var tg = UM.tg.app();
@@ -3451,8 +3484,13 @@
       var tg = UM.tg.app();
       var user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
       if (!user) {
-        location.href = "https://t.me/uncutMuss_bot?start=profile";
-        UM.toast("Открываю Telegram — подключи профиль там");
+        if (window.UncutAndroid && window.UncutAndroid.openTelegram) {
+          window.UncutAndroid.openTelegram();
+          UM.toast("Открой бота, скопируй профиль и вернись в UNCUT");
+        } else {
+          location.href = "https://t.me/uncutMuss_bot?start=profile";
+          UM.toast("Открываю Telegram — подключи профиль там");
+        }
         return;
       }
       var name = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
@@ -3468,6 +3506,10 @@
     "login-other": function () {
       if (el.profileSocialUrl) el.profileSocialUrl.focus();
       UM.toast("Вставь ссылку на профиль соцсети");
+    },
+    "paste-telegram": function () {
+      if (applyClipboardProfile()) return;
+      UM.toast("В боте нажми «Скопировать профиль», потом вернись сюда", "error");
     },
     "import-social": function () {
       var value = el.profileSocialUrl ? String(el.profileSocialUrl.value || "").trim() : "";
