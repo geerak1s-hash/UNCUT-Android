@@ -303,7 +303,6 @@
     renderProfileButton();
     restoreSession();
     setupBackButton();
-    try { ensureArchive(); } catch (err) {}
     hideBootSplash();
 
     if (location.hash === "#premium") {
@@ -3896,7 +3895,6 @@
       state.genre = "all";
       if (el.searchInput) el.searchInput.value = artist.name;
       if (el.clearSearch) el.clearSearch.hidden = false;
-      ensureArchive();
       renderSearch();
       UM.tg.haptic("light");
       if (UM.soundcloud && UM.soundcloud.importArtist) {
@@ -4075,7 +4073,6 @@
           clearTimeout(searchRenderTimer);
           renderSearch();
         } else {
-          ensureArchive();
           scheduleSearchRender();
           scheduleSoundcloudSearch(state.query);
         }
@@ -4084,7 +4081,6 @@
         if (event.key === "Enter") {
           event.preventDefault();
           clearTimeout(searchScTimer);
-          ensureArchive();
           renderSearch();
           runSoundcloudSearch(state.query);
         }

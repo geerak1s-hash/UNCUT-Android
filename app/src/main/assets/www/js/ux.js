@@ -1,4 +1,4 @@
-/* ux.js — тактильные мелочи, тилт обложки, скролл-шапка, пульс */
+/* ux.js — тактильные мелочи, тилт обложки, скролл-шапка */
 (function () {
   "use strict";
 
@@ -42,18 +42,4 @@
       : null;
     if (target) buzz(8);
   }, true);
-
-  if (UM.bus && UM.bus.on) {
-    UM.bus.on("player:time", function (data) {
-      var seconds = Number(data && data.time) || 0;
-      var track = UM.player && UM.player.track;
-      var bpm = Number(track && track.bpm) || 120;
-      if (bpm < 60 || bpm > 200) bpm = 120;
-      var phase = (seconds * bpm / 60) % 1;
-      document.documentElement.style.setProperty("--beat", Math.pow(1 - phase, 3).toFixed(3));
-    });
-    UM.bus.on("player:state", function (state) {
-      if (!state || !state.playing) document.documentElement.style.setProperty("--beat", "0");
-    });
-  }
 })();
