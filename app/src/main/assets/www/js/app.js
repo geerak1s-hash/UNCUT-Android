@@ -258,6 +258,7 @@
     UM.jamendo.init();
     UM.audius.init();
     UM.wave.init();
+    try { ensureArchive(); } catch (err) {}
 
     cacheElements();
     loadProfileSettings();

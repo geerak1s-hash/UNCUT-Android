@@ -8,6 +8,10 @@ import android.webkit.JavascriptInterface;
 
 import org.json.JSONObject;
 
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
@@ -63,6 +67,41 @@ public class WebAppInterface {
         Intent intent = new Intent(activity, PlaybackService.class);
         intent.setAction(PlaybackService.ACTION_STOP);
         activity.startService(intent);
+    }
+
+    @JavascriptInterface
+    public String fetchApi(String path, String method, String body) {
+        HttpURLConnection connection = null;
+        try {
+            String target = path.startsWith("/") ? path : "/" + path;
+            URL url = new URL("https://uncutmusic.vercel.app" + target);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod(method == null || method.isEmpty() ? "GET" : method);
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(15000);
+            connection.setRequestProperty("Accept", "application/json");
+            if (body != null && !body.isEmpty()) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json");
+                OutputStream out = connection.getOutputStream();
+                out.write(body.getBytes("UTF-8"));
+                out.close();
+            }
+            int code = connection.getResponseCode();
+            InputStream in = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            if (in != null) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) output.write(buffer, 0, read);
+                in.close();
+            }
+            return output.toString("UTF-8");
+        } catch (Exception err) {
+            return "{\"ok\":false,\"error\":\"native_fetch\"}";
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 
     @JavascriptInterface

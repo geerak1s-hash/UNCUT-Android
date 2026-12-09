@@ -18,7 +18,20 @@
   var originalFetch = window.fetch;
   window.fetch = function (input, init) {
     var url = typeof input === "string" ? input : (input && input.url);
+    var method = (init && init.method) || (input && input.method) || "GET";
     if (url && url.indexOf("/api/") === 0) {
+      if (window.UncutAndroid && window.UncutAndroid.fetchApi && String(method).toUpperCase() === "GET") {
+        try {
+          var nativeText = window.UncutAndroid.fetchApi(url, "GET", "");
+          var nativeData = JSON.parse(nativeText);
+          return Promise.resolve(new Response(JSON.stringify(fix(nativeData)), {
+            status: 200,
+            headers: new Headers({ "Content-Type": "application/json" })
+          }));
+        } catch (err) {
+          /* fallback to network */
+        }
+      }
       input = typeof input === "string" ? API + input : new Request(API + url, input);
     }
     return originalFetch.call(this, input, init).then(function (response) {
