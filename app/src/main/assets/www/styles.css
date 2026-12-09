@@ -7148,3 +7148,15 @@ body:not(.is-playing) .now-eq i { animation-play-state: paused; transform: scale
 .lite .mini-body.track-switch .mini-meta {
   animation: trackFadeIn .3s cubic-bezier(.2, .8, .2, 1) both !important;
 }
+
+/* ============================================================
+   Переключение вкладок: мгновенно, без «догоняющей» анимации
+   ============================================================ */
+
+.view,
+.view.is-active,
+.view.is-active.tab-slide-left,
+.view.is-active.tab-slide-right {
+  animation: none !important;
+  filter: none !important;
+}

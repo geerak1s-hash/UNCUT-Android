@@ -2730,15 +2730,14 @@
     }
     if (tab === "library") renderLibrary();
     if (tab === "downloads") renderDownloads();
+    U.$$(".view").forEach(function (view) {
+      view.classList.remove("tab-slide-left", "tab-slide-right");
+    });
     if (direction && el.views) {
       var activeView = el.views.querySelector(".view.is-active");
       if (activeView) {
-        activeView.classList.remove("tab-slide-left", "tab-slide-right");
         void activeView.offsetWidth;
         activeView.classList.add(direction > 0 ? "tab-slide-left" : "tab-slide-right");
-        setTimeout(function () {
-          activeView.classList.remove("tab-slide-left", "tab-slide-right");
-        }, 320);
       }
     }
     UM.tg.haptic("light");

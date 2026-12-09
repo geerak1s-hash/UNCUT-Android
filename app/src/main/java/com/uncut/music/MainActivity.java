@@ -61,7 +61,10 @@ public class MainActivity extends Activity {
             } else if (PlaybackService.ACTION_STOP.equals(action)) {
                 js = "window.UM && UM.bus && UM.bus.emit('media:stop')";
             }
-            if (js != null) webView.evaluateJavascript(js, null);
+            if (js != null) {
+                webView.resumeTimers();
+                webView.evaluateJavascript(js, null);
+            }
         }
     };
 

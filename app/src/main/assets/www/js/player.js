@@ -858,14 +858,18 @@
         return;
       }
 
-      this._fadeInPending = true;
-      if (this.playing()) {
+      var hidden = false;
+      try {
+        hidden = document.visibilityState === "hidden" || document.hidden === true;
+      } catch (err) {}
+      this._fadeInPending = !hidden;
+      if (this.playing() && !hidden) {
         this.fadeTo(0, 160, function () {
           if (token !== self._switchToken) return;
           self.loadNow(track, options);
         });
       } else {
-        this.setOutput(0);
+        this.setOutput(hidden ? this.baseVolume() : 0);
         this.loadNow(track, options);
       }
     },
@@ -999,7 +1003,14 @@
           ? performance.now()
           : Date.now();
 
-      if (typeof requestAnimationFrame !== "function") {
+      var hidden = false;
+      try {
+        hidden = document.visibilityState === "hidden" || document.hidden === true;
+      } catch (err) {}
+
+      // В фоне requestAnimationFrame замирает: применяем громкость сразу,
+      // иначе next/prev из шторки переключают трек без звука.
+      if (hidden || typeof requestAnimationFrame !== "function") {
         this.setOutput(target);
         if (done) done();
         return;
