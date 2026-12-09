@@ -6924,3 +6924,22 @@ body:not(.is-playing) .now-eq i { animation-play-state: paused; transform: scale
 @media (prefers-reduced-motion: reduce) {
   .now-eq i { animation: none !important; }
 }
+
+/* ============================================================
+   MUSIC LINE — тема, полупрозрачно; обложки грузим сразу
+   ============================================================ */
+
+:root { --music-line: color-mix(in srgb, var(--accent) 58%, transparent); }
+.range::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--music-line) 0%,
+    var(--music-line) var(--p, 0%),
+    var(--line) var(--p, 0%),
+    var(--line) 100%
+  );
+}
+.miniplayer .mini-progress span { background: var(--music-line); }
+.now-eq i { background: var(--music-line); }
+.cover-img:not(.is-loaded) ~ .cover-glyph { display: block; }
+.cover-img { background: var(--surface-2); }

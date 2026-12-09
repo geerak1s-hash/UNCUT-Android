@@ -187,7 +187,7 @@
     var artist = UM.official && UM.official.resolve ? UM.official.resolve(q) : null;
     var jobs = [UM.soundcloud.searchTracks(q, 40)];
     if (artist && !artist.custom && UM.soundcloud.importArtist) {
-      jobs.push(UM.soundcloud.importArtist(artist, 200));
+      jobs.push(UM.soundcloud.importArtist(artist, 40));
     }
 
     Promise.allSettled(jobs)
@@ -661,7 +661,7 @@
   function coverImage(track) {
     var real = track && track.image ? track.image : "";
     var fallback = track ? generatedCover(track) : "";
-    var src = real && coverLoaded[real] ? coverResolved[real] || real : fallback;
+    var src = real || fallback;
     return (
       '<img class="cover-img" src="' +
       U.esc(src) +
@@ -684,11 +684,7 @@
       img.setAttribute("data-cover-src", track.image);
       img.setAttribute("data-fallback", fallback);
       img.hidden = false;
-      if (coverLoaded[track.image]) {
-        img.src = coverResolved[track.image] || track.image;
-      } else {
-        img.src = fallback;
-      }
+      img.src = track.image || fallback;
     });
     hydrateCovers();
   }
@@ -762,7 +758,7 @@
     if (!img) return;
     var fallback = track ? generatedCover(track) : "";
     var real = track && track.image ? track.image : "";
-    var initial = real && coverLoaded[real] ? coverResolved[real] || real : fallback;
+    var initial = real || fallback;
 
     img.setAttribute("referrerpolicy", "no-referrer");
     img.setAttribute("data-fallback", fallback);
@@ -2527,9 +2523,9 @@
     var official = officialArtistFor(name);
     var job =
       official && UM.soundcloud.importArtist
-        ? UM.soundcloud.importArtist(official, 200)
+        ? UM.soundcloud.importArtist(official, 60)
         : UM.soundcloud.searchTracks
-          ? UM.soundcloud.searchTracks(name, 200)
+          ? UM.soundcloud.searchTracks(name, 60)
           : null;
 
     if (!job) {
@@ -4222,10 +4218,12 @@
       renderSearch();
       UM.tg.haptic("light");
       if (UM.soundcloud && UM.soundcloud.importArtist) {
-        UM.toast("Загружаю " + artist.name);
-        UM.soundcloud.importArtist(artist, 200).then(function () {
-          if (state.query.trim() === artist.name) renderSearch();
-        });
+        UM.toast("Подгружаю " + artist.name + "…");
+        setTimeout(function () {
+          UM.soundcloud.importArtist(artist, 40).then(function () {
+            if (state.query.trim() === artist.name) renderSearch();
+          }).catch(function () {});
+        }, 60);
       }
     },
     "pick-files": function () {
@@ -4369,7 +4367,7 @@
       "load",
       function (event) {
         var target = event.target;
-        if (target && target.classList && target.classList.contains("official-thumb-img")) {
+        if (target && target.classList && (target.classList.contains("official-thumb-img") || target.classList.contains("cover-img"))) {
           target.classList.add("is-loaded");
         }
       },
@@ -5467,6 +5465,11 @@
       clearTimeout(catalogRenderTimer);
       catalogRenderTimer = setTimeout(function () {
         catalogRenderTimer = null;
+        if (state.openSheet === "artistSheet") {
+          renderArtistSheet();
+          renderMini();
+          return;
+        }
         if (state.tab === "search") {
           renderSearch();
           renderMini();
