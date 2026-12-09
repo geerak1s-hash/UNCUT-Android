@@ -251,6 +251,9 @@
       try { UM.sharedCatalog.init(); } catch (err) {}
       try { UM.sharedCatalog.load(); } catch (err) {}
     }
+    if (UM.remoteCatalog) {
+      try { UM.remoteCatalog.init(); } catch (err) {}
+    }
     if (UM.soundcloud) UM.soundcloud.init();
     if (UM.downloads) UM.downloads.init();
     if (UM.premium) UM.premium.init();
@@ -366,6 +369,7 @@
     el.waveCover = U.$("#waveCover");
     el.waveCoverImg = U.$("#waveCoverImg");
     el.waveAura = U.$("#waveAura");
+    el.appAura = U.$("#appAura");
     el.waveGlyph = U.$("#waveGlyph");
     el.waveTitle = U.$("#waveTitle");
     el.waveArtist = U.$("#waveArtist");
@@ -892,6 +896,7 @@
       el.waveCover.dataset.cover = "0";
       setCoverImage(el.waveCoverImg, null);
       if (el.waveAura) el.waveAura.style.backgroundImage = "none";
+      if (el.appAura) el.appAura.style.backgroundImage = "none";
       el.nextTitle.textContent = loadingCatalog ? "Загружаю…" : "—";
       el.nextArtist.textContent = "—";
       el.nextGlyph.textContent = "?";
@@ -907,6 +912,28 @@
       el.waveAura.style.backgroundImage = track.image
         ? 'url("' + track.image.replace(/"/g, "%22") + '")'
         : "none";
+    }
+    if (el.appAura) {
+      var auraImage = String(track.image || "");
+      if (window.UncutAndroid && auraImage.indexOf("/api/") === 0) {
+        auraImage = "https://uncutmusic.vercel.app" + auraImage;
+      }
+      el.appAura.style.backgroundImage = auraImage
+        ? 'url("' + auraImage.replace(/"/g, "%22") + '")'
+        : "none";
+      var auraSeed = 0;
+      var auraKey = String(track.id || track.title || "");
+      for (var auraIndex = 0; auraIndex < auraKey.length; auraIndex++) {
+        auraSeed = (auraSeed * 31 + auraKey.charCodeAt(auraIndex)) >>> 0;
+      }
+      document.documentElement.style.setProperty("--track-hue", String(auraSeed % 360));
+      el.appAura.style.setProperty("--aura-hue", ((auraSeed % 70) - 35) + "deg");
+      el.appAura.style.setProperty("--aura-opacity", String(0.15 + (Number(track.energy) || 0.5) * 0.18));
+      document.body.classList.add("track-change");
+      clearTimeout(window.__uncutAuraTimer);
+      window.__uncutAuraTimer = setTimeout(function () {
+        document.body.classList.remove("track-change");
+      }, 650);
     }
     el.waveTitle.textContent = track.title;
     el.waveArtist.textContent = track.artist;
