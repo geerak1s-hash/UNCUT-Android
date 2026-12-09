@@ -115,6 +115,17 @@
         });
     },
 
+    tracks: function () {
+      return Object.keys(data.tracks)
+        .map(function (id) { return { id: id, seconds: data.tracks[id] }; })
+        .filter(function (item) { return item.seconds > 0; })
+        .sort(function (a, b) { return b.seconds - a.seconds; });
+    },
+
+    trackCount: function () {
+      return Object.keys(data.tracks).filter(function (id) { return data.tracks[id] > 0; }).length;
+    },
+
     format: format,
 
     add: function (seconds, track) {

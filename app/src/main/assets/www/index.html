@@ -83,7 +83,7 @@
     })();
   </script>
   <link rel="preconnect" href="https://playback.media-streaming.soundcloud.cloud" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=58">
+  <link rel="stylesheet" href="styles.css?v=59">
   <script>
     // SDK лежит локально: telegram.org может быть недоступен без VPN.
     if (location.hash.indexOf("tgWebApp") !== -1) {
@@ -459,6 +459,7 @@
           <button class="now-artist-link artist-link" type="button" id="nowArtist" data-action="open-artist">—</button>
           <p class="muted small" id="nowAlbum"></p>
         </div>
+        <div class="now-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 
         <div class="progress-row">
           <span class="time" id="nowTime">0:00</span>
@@ -828,6 +829,17 @@
           <p class="profile-note" id="profileNote">Твой профиль</p>
         </div>
 
+        <button class="wrapped-card" type="button" data-action="open-wrapped">
+          <span class="wrapped-kicker">мой uncut 2026</span>
+          <span class="wrapped-title">Твой год в музыке</span>
+          <span class="wrapped-card-stats">
+            <span><strong id="wrappedCardTime">0 мин</strong><em>прослушано</em></span>
+            <span><strong id="wrappedCardGenre">—</strong><em>топ-жанр</em></span>
+            <span><strong id="wrappedCardArtist">—</strong><em>топ-артист</em></span>
+          </span>
+          <span class="wrapped-cta">смотреть →</span>
+        </button>
+
         <div class="social-login" id="socialLogin">
           <button class="social-btn" type="button" data-action="login-telegram">Telegram</button>
           <button class="social-btn" type="button" data-action="login-other">По ссылке</button>
@@ -870,6 +882,47 @@
         </div>
 
         <p class="empty-note" id="profileEmpty" hidden>Пока нечем поделиться — поставьте лайки и послушайте волну.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Мой UNCUT -->
+  <div class="sheet" id="wrappedSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel wrapped-panel" role="dialog" aria-modal="true" aria-label="Мой UNCUT">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button>
+        <span class="sheet-title">мой uncut</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+      <div class="sheet-body">
+        <div class="wrapped-hero">
+          <div class="wrapped-topline"><span>UNCUT</span><span>2026</span></div>
+          <div class="wrapped-avatar" id="wrappedAvatar">
+            <img id="wrappedAvatarImg" alt="" hidden>
+            <span id="wrappedAvatarInitials">Г</span>
+          </div>
+          <h2 id="wrappedName">Слушатель</h2>
+          <p>музыка, которая не заканчивается</p>
+          <div class="wrapped-grid">
+            <div><strong id="wrappedTime">0 мин</strong><span>прослушано</span></div>
+            <div><strong id="wrappedArtistsCount">0</strong><span>артистов</span></div>
+            <div><strong id="wrappedLikes">0</strong><span>лайков</span></div>
+            <div><strong id="wrappedTracksCount">0</strong><span>треков</span></div>
+          </div>
+          <div class="wrapped-top-list">
+            <div><span>топ-жанр</span><strong id="wrappedGenre">—</strong></div>
+            <div><span>топ-артист</span><strong id="wrappedArtist">—</strong></div>
+            <div><span>чаще всего</span><strong id="wrappedTrack">—</strong></div>
+          </div>
+          <div class="wrapped-footer">UNCUT · разбуди волну</div>
+        </div>
+        <div class="wrapped-actions">
+          <button class="btn btn-primary" type="button" data-action="share-wrapped">Поделиться картинкой</button>
+          <button class="btn btn-ghost" type="button" data-action="download-wrapped">Скачать</button>
+        </div>
+        <img class="wrapped-preview" id="wrappedPreview" alt="" hidden>
       </div>
     </div>
   </div>
@@ -1010,7 +1063,7 @@
   <script src="js/wave.js?v=11"></script>
   <script src="js/playlists.js?v=1"></script>
   <script src="js/player.js?v=35"></script>
-  <script src="js/stats.js"></script>
+  <script src="js/stats.js?v=2"></script>
   <script src="js/importer.js"></script>
   <script src="js/jamendo.js"></script>
   <script src="js/audius.js"></script>
@@ -1020,6 +1073,7 @@
   <script src="js/premium.js?v=1"></script>
   <script src="js/downloads.js?v=4"></script>
   <script src="js/youtube.js?v=2"></script>
+  <script src="js/track-visual.js?v=1"></script>
   <script src="catalog-local.js"></script>
   <script src="js/shared-catalog.js?v=1"></script>
   <script src="js/remote-catalog.js?v=1"></script>
@@ -1040,6 +1094,6 @@
     }
   })();
   </script>
-  <script src="js/app.js?v=74"></script>
+  <script src="js/app.js?v=75"></script>
 </body>
 </html>

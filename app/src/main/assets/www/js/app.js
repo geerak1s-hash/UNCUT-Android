@@ -252,6 +252,11 @@
     loadOfflineBundled();
     if (UM.playlists) UM.playlists.init();
     UM.player.init();
+    if (UM.trackVisual) {
+      UM.bus.on("track:change", function (event) {
+        try { UM.trackVisual.apply(event && event.track); } catch (err) {}
+      });
+    }
     UM.stats.init();
 
     // Сначала поднимаем локальные файлы из IndexedDB, чтобы восстановить
@@ -502,6 +507,21 @@
     el.profileTotalTime = U.$("#profileTotalTime");
     el.profileLikesCount = U.$("#profileLikesCount");
     el.profileEmpty = U.$("#profileEmpty");
+    el.wrappedCardTime = U.$("#wrappedCardTime");
+    el.wrappedCardGenre = U.$("#wrappedCardGenre");
+    el.wrappedCardArtist = U.$("#wrappedCardArtist");
+    el.wrappedAvatar = U.$("#wrappedAvatar");
+    el.wrappedAvatarImg = U.$("#wrappedAvatarImg");
+    el.wrappedAvatarInitials = U.$("#wrappedAvatarInitials");
+    el.wrappedName = U.$("#wrappedName");
+    el.wrappedTime = U.$("#wrappedTime");
+    el.wrappedArtistsCount = U.$("#wrappedArtistsCount");
+    el.wrappedLikes = U.$("#wrappedLikes");
+    el.wrappedTracksCount = U.$("#wrappedTracksCount");
+    el.wrappedGenre = U.$("#wrappedGenre");
+    el.wrappedArtist = U.$("#wrappedArtist");
+    el.wrappedTrack = U.$("#wrappedTrack");
+    el.wrappedPreview = U.$("#wrappedPreview");
 
     el.officialSearch = U.$("#officialSearch");
     el.officialChips = U.$("#officialChips");
@@ -1595,6 +1615,266 @@
     }
   }
 
+  function wrappedData() {
+    var total = Number(UM.stats.total()) || 0;
+    var artists = UM.stats.artists();
+    var genres = UM.wave.topGenres ? UM.wave.topGenres(6) : [];
+    var likes = UM.wave.likeCount ? UM.wave.likeCount() : 0;
+    var trackList = UM.stats.tracks ? UM.stats.tracks() : [];
+    var topTrack = trackList.length ? UM.catalog.get(trackList[0].id) : null;
+    return {
+      name: currentProfileName() || "Слушатель",
+      avatar: currentAvatarUrl(),
+      total: total,
+      artists: artists,
+      genres: genres,
+      likes: likes,
+      trackCount: UM.stats.trackCount ? UM.stats.trackCount() : trackList.length,
+      topTrack: topTrack
+    };
+  }
+
+  function renderWrappedSummary() {
+    var d = wrappedData();
+    if (el.wrappedCardTime) el.wrappedCardTime.textContent = d.total ? UM.stats.format(d.total) : "0 мин";
+    if (el.wrappedCardGenre) el.wrappedCardGenre.textContent = d.genres[0] ? d.genres[0].name : "—";
+    if (el.wrappedCardArtist) el.wrappedCardArtist.textContent = d.artists[0] ? d.artists[0].name : "—";
+  }
+
+  function renderWrapped() {
+    var d = wrappedData();
+    if (el.wrappedName) el.wrappedName.textContent = d.name;
+    if (el.wrappedAvatar) setAvatarImage(el.wrappedAvatarImg, el.wrappedAvatarInitials, d.avatar, d.name);
+    if (el.wrappedTime) el.wrappedTime.textContent = d.total ? UM.stats.format(d.total) : "0 мин";
+    if (el.wrappedArtistsCount) el.wrappedArtistsCount.textContent = String(d.artists.length);
+    if (el.wrappedLikes) el.wrappedLikes.textContent = String(d.likes);
+    if (el.wrappedTracksCount) el.wrappedTracksCount.textContent = String(d.trackCount);
+    if (el.wrappedGenre) el.wrappedGenre.textContent = d.genres[0] ? d.genres[0].name : "—";
+    if (el.wrappedArtist) el.wrappedArtist.textContent = d.artists[0] ? d.artists[0].name : "—";
+    if (el.wrappedTrack) el.wrappedTrack.textContent = d.topTrack ? d.topTrack.title + " — " + d.topTrack.artist : "—";
+    if (el.wrappedPreview) {
+      el.wrappedPreview.hidden = true;
+      el.wrappedPreview.removeAttribute("src");
+    }
+  }
+
+  function fitText(ctx, value, max) {
+    var text = String(value || "");
+    if (ctx.measureText(text).width <= max) return text;
+    while (text.length > 3 && ctx.measureText(text + "…").width > max) text = text.slice(0, -1);
+    return text + "…";
+  }
+
+  function generateWrappedCard(callback) {
+    var d = wrappedData();
+    var canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 1350;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) { callback(null); return; }
+
+    var g = ctx.createLinearGradient(0, 0, 1080, 1350);
+    g.addColorStop(0, "#20113f");
+    g.addColorStop(.48, "#5a2871");
+    g.addColorStop(1, "#10224a");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1080, 1350);
+
+    var glow = ctx.createRadialGradient(220, 180, 20, 220, 180, 460);
+    glow.addColorStop(0, "rgba(255,110,160,.45)");
+    glow.addColorStop(1, "rgba(255,110,160,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 1080, 700);
+    var glow2 = ctx.createRadialGradient(900, 980, 20, 900, 980, 520);
+    glow2.addColorStop(0, "rgba(90,120,255,.4)");
+    glow2.addColorStop(1, "rgba(90,120,255,0)");
+    ctx.fillStyle = glow2;
+    ctx.fillRect(0, 500, 1080, 850);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 40px -apple-system, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText("UNCUT", 80, 110);
+    ctx.font = "500 28px -apple-system, 'Segoe UI', Roboto, sans-serif";
+    ctx.globalAlpha = .6;
+    ctx.fillText("2026", 920, 110);
+    ctx.globalAlpha = 1;
+
+    ctx.font = "700 78px -apple-system, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText("Твой год", 80, 270);
+    ctx.fillText("в музыке", 80, 360);
+
+    function body() {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(160, 540, 72, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = "rgba(255,255,255,.16)";
+      ctx.fillRect(88, 468, 144, 144);
+      ctx.fillStyle = "rgba(255,255,255,.75)";
+      ctx.font = "700 58px -apple-system, 'Segoe UI', Roboto, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(initialsFor(d.name).slice(0, 2), 160, 560);
+      ctx.restore();
+      ctx.textAlign = "left";
+      ctx.font = "600 42px -apple-system, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillText(fitText(ctx, d.name, 640), 270, 525);
+      ctx.globalAlpha = .6;
+      ctx.font = "400 26px -apple-system, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillText("слушатель UNCUT", 270, 570);
+      ctx.globalAlpha = 1;
+
+      var stats = [
+        [UM.stats.format(d.total) || "0 мин", "прослушано"],
+        [String(d.artists.length), "артистов"],
+        [String(d.likes), "лайков"],
+        [String(d.trackCount), "треков"]
+      ];
+      stats.forEach(function (item, index) {
+        var x = 80 + (index % 2) * 500;
+        var y = 720 + Math.floor(index / 2) * 180;
+        ctx.fillStyle = "rgba(255,255,255,.09)";
+        ctx.strokeStyle = "rgba(255,255,255,.14)";
+        ctx.lineWidth = 2;
+        roundRect(ctx, x, y, 440, 140, 28);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.font = "700 42px -apple-system, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText(fitText(ctx, item[0], 380), x + 28, y + 68);
+        ctx.globalAlpha = .55;
+        ctx.font = "500 22px -apple-system, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText(item[1].toUpperCase(), x + 28, y + 106);
+        ctx.globalAlpha = 1;
+      });
+
+      var top = [
+        ["ТОП-ЖАНР", d.genres[0] ? d.genres[0].name : "—"],
+        ["ТОП-АРТИСТ", d.artists[0] ? d.artists[0].name : "—"],
+        ["ЧАЩЕ ВСЕГО", d.topTrack ? d.topTrack.title : "—"]
+      ];
+      var y = 1100;
+      top.forEach(function (row) {
+        ctx.globalAlpha = .5;
+        ctx.font = "500 20px -apple-system, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText(row[0], 80, y);
+        ctx.globalAlpha = 1;
+        ctx.font = "600 28px -apple-system, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText(fitText(ctx, row[1], 620), 330, y);
+        y += 54;
+      });
+
+      ctx.globalAlpha = .4;
+      ctx.font = "500 20px -apple-system, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillText("UNCUT · РАЗБУДИ ВОЛНУ", 80, 1290);
+      ctx.globalAlpha = 1;
+
+      if (el.wrappedPreview) {
+        try {
+          el.wrappedPreview.src = canvas.toDataURL("image/png");
+          el.wrappedPreview.hidden = false;
+        } catch (err) {}
+      }
+      callback(canvas);
+    }
+
+    if (d.avatar) {
+      var img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = function () {
+        try {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(160, 540, 72, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(img, 88, 468, 144, 144);
+          ctx.restore();
+          ctx.textAlign = "left";
+          ctx.font = "600 42px -apple-system, 'Segoe UI', Roboto, sans-serif";
+          ctx.fillStyle = "#fff";
+          ctx.fillText(fitText(ctx, d.name, 640), 270, 525);
+          ctx.globalAlpha = .6;
+          ctx.font = "400 26px -apple-system, 'Segoe UI', Roboto, sans-serif";
+          ctx.fillText("слушатель UNCUT", 270, 570);
+          ctx.globalAlpha = 1;
+          var stats = [
+            [UM.stats.format(d.total) || "0 мин", "прослушано"],
+            [String(d.artists.length), "артистов"],
+            [String(d.likes), "лайков"],
+            [String(d.trackCount), "треков"]
+          ];
+          stats.forEach(function (item, index) {
+            var x = 80 + (index % 2) * 500;
+            var yy = 720 + Math.floor(index / 2) * 180;
+            ctx.fillStyle = "rgba(255,255,255,.09)";
+            ctx.strokeStyle = "rgba(255,255,255,.14)";
+            ctx.lineWidth = 2;
+            roundRect(ctx, x, yy, 440, 140, 28);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#fff";
+            ctx.font = "700 42px -apple-system, 'Segoe UI', Roboto, sans-serif";
+            ctx.fillText(fitText(ctx, item[0], 380), x + 28, yy + 68);
+            ctx.globalAlpha = .55;
+            ctx.font = "500 22px -apple-system, 'Segoe UI', Roboto, sans-serif";
+            ctx.fillText(item[1].toUpperCase(), x + 28, yy + 106);
+            ctx.globalAlpha = 1;
+          });
+          var top = [
+            ["ТОП-ЖАНР", d.genres[0] ? d.genres[0].name : "—"],
+            ["ТОП-АРТИСТ", d.artists[0] ? d.artists[0].name : "—"],
+            ["ЧАЩЕ ВСЕГО", d.topTrack ? d.topTrack.title : "—"]
+          ];
+          var ty = 1100;
+          top.forEach(function (row) {
+            ctx.globalAlpha = .5;
+            ctx.font = "500 20px -apple-system, 'Segoe UI', Roboto, sans-serif";
+            ctx.fillText(row[0], 80, ty);
+            ctx.globalAlpha = 1;
+            ctx.font = "600 28px -apple-system, 'Segoe UI', Roboto, sans-serif";
+            ctx.fillText(fitText(ctx, row[1], 620), 330, ty);
+            ty += 54;
+          });
+          ctx.globalAlpha = .4;
+          ctx.font = "500 20px -apple-system, 'Segoe UI', Roboto, sans-serif";
+          ctx.fillText("UNCUT · РАЗБУДИ ВОЛНУ", 80, 1290);
+          ctx.globalAlpha = 1;
+          if (el.wrappedPreview) {
+            try {
+              el.wrappedPreview.src = canvas.toDataURL("image/png");
+              el.wrappedPreview.hidden = false;
+            } catch (err) {}
+          }
+          callback(canvas);
+        } catch (err) { body(); }
+      };
+      img.onerror = body;
+      img.src = d.avatar;
+    } else {
+      body();
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function downloadWrappedCanvas(canvas) {
+    try {
+      var link = document.createElement("a");
+      link.download = "uncut-wrapped.png";
+      link.href = canvas.toDataURL("image/png");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {}
+  }
+
   function renderProfileButton() {
     setAvatarImage(
       el.profileBtnAvatar,
@@ -1750,6 +2030,7 @@
   }
 
   function renderProfile(data) {
+    renderWrappedSummary();
     var isPublic = !!data;
     var own = isPublic ? data : buildOwnProfile();
     var name = isPublic ? own.n || "Аноним" : own.name;
@@ -3821,6 +4102,33 @@
       sharedProfile = null;
       renderProfile(null);
       openSheet("profileSheet");
+    },
+    "open-wrapped": function () {
+      renderWrapped();
+      openSheet("wrappedSheet");
+    },
+    "share-wrapped": function () {
+      generateWrappedCard(function (canvas) {
+        if (!canvas) return;
+        canvas.toBlob(function (blob) {
+          if (!blob) return;
+          var file = null;
+          try { file = new File([blob], "uncut-wrapped.png", { type: "image/png" }); } catch (err) {}
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: "Мой UNCUT 2026" }).catch(function () {});
+            return;
+          }
+          downloadWrappedCanvas(canvas);
+          UM.toast("Картинка сохранена — можно запостить в сторис");
+        }, "image/png");
+      });
+    },
+    "download-wrapped": function () {
+      generateWrappedCard(function (canvas) {
+        if (!canvas) return;
+        downloadWrappedCanvas(canvas);
+        UM.toast("Картинка сохранена");
+      });
     },
     "share-profile": function () {
       shareProfile();
