@@ -258,7 +258,6 @@
     UM.jamendo.init();
     UM.audius.init();
     UM.wave.init();
-    try { ensureArchive(); } catch (err) {}
 
     cacheElements();
     loadProfileSettings();
@@ -296,6 +295,7 @@
     renderProfileButton();
     restoreSession();
     setupBackButton();
+    try { ensureArchive(); } catch (err) {}
     hideBootSplash();
 
     if (location.hash === "#premium") {
