@@ -56,7 +56,7 @@
     return originalOpen.apply(this, args);
   };
 })();
-</script>
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
   <meta name="theme-color" content="#0b0b0c">
   <meta name="color-scheme" content="dark">
@@ -83,7 +83,7 @@
     })();
   </script>
   <link rel="preconnect" href="https://playback.media-streaming.soundcloud.cloud" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=57">
+  <link rel="stylesheet" href="styles.css?v=58">
   <script>
     // SDK лежит локально: telegram.org может быть недоступен без VPN.
     if (location.hash.indexOf("tgWebApp") !== -1) {
@@ -101,9 +101,6 @@
     <div class="boot-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <p class="boot-tag">разбуди волну</p>
   </div>
-
-  <div class="status-plate" id="statusPlate" aria-hidden="true"></div>
-  <div class="app-aura" id="appAura" aria-hidden="true"></div>
 
   <svg class="sprite" aria-hidden="true" focusable="false">
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.6 4.9c0-.86.94-1.39 1.67-.94l11.1 6.6c.73.44.73 1.5 0 1.94l-11.1 6.6a1.1 1.1 0 0 1-1.67-.95V4.9Z" fill="currentColor"/></symbol>
@@ -305,28 +302,6 @@
         </div>
 
         <div class="lib-panel" id="panelImport">
-          <div class="import-card link-import-card">
-            <h2>Импорт по ссылке</h2>
-            <p class="muted">Spotify, SoundCloud, Apple Music, Deezer, YouTube. Трек, альбом или плейлист — найдём играбельные версии и добавим в общий каталог.</p>
-            <div class="link-import-row">
-              <input id="linkImportUrl" class="link-input" type="url" placeholder="https://open.spotify.com/track/…" autocomplete="off" spellcheck="false">
-              <button class="btn btn-primary" type="button" data-link-action="find" id="linkFindBtn">Найти</button>
-            </div>
-            <p class="hint" id="linkImportStatus">Вставь ссылку — покажем, что удалось найти.</p>
-            <div class="link-results" id="linkImportResults" hidden></div>
-            <div class="link-actions" id="linkImportActions" hidden>
-              <button class="btn btn-primary" type="button" data-link-action="publish-all">Добавить всё в общий каталог</button>
-            </div>
-            <details class="import-block link-key-block" id="catalogKeyBlock" hidden>
-              <summary>Ключ публикации</summary>
-              <p class="muted small">Один раз введи ключ — и треки будут добавляться в общий каталог для всех.</p>
-              <div class="link-import-row">
-                <input id="catalogKey" class="link-input" type="password" placeholder="catalog-…" autocomplete="off">
-                <button class="btn" type="button" data-link-action="save-key">Сохранить</button>
-              </div>
-            </details>
-          </div>
-
           <div class="import-card">
             <h2>Добавить музыку</h2>
             <p class="muted">Свои файлы, прямые ссылки на аудио или JSON-каталог. Всё остаётся в вашем плеере.</p>
@@ -533,8 +508,8 @@
           <button class="action-btn" type="button" data-action="download">
             <svg class="icon"><use href="#i-download"/></svg><span>скачать</span>
           </button>
-          <button class="action-btn" type="button" data-action="wave-from-track">
-            <svg class="icon"><use href="#i-wave"/></svg><span>по треку</span>
+          <button class="action-btn" type="button" data-action="open-wave-settings">
+            <svg class="icon"><use href="#i-sliders"/></svg><span>волна</span>
           </button>
         </div>
 
@@ -863,7 +838,6 @@
           <input id="profileSocialUrl" type="url" placeholder="vk.com/username или t.me/username" autocomplete="off">
         </label>
         <button class="btn btn-ghost btn-sm social-import" type="button" data-action="import-social">Взять имя и аватар</button>
-        <button class="btn btn-primary btn-sm social-import" type="button" data-action="paste-telegram">Вставить профиль из Telegram</button>
         <label class="profile-avatar-field">
           <span>Ссылка на аватар напрямую</span>
           <input id="profileAvatarUrl" type="url" placeholder="https://...jpg" autocomplete="off">
@@ -1049,7 +1023,6 @@
   <script src="catalog-local.js"></script>
   <script src="js/shared-catalog.js?v=1"></script>
   <script src="js/remote-catalog.js?v=1"></script>
-  <script src="js/ux.js?v=1"></script>
   <script>
   (function () {
     var API = "https://uncutmusic.vercel.app";
@@ -1067,6 +1040,6 @@
     }
   })();
   </script>
-  <script src="js/app.js?v=73"></script>
+  <script src="js/app.js?v=74"></script>
 </body>
 </html>

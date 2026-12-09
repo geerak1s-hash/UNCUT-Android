@@ -651,7 +651,7 @@
       U.esc(real) +
       '" data-fallback="' +
       U.esc(fallback) +
-      '" loading="lazy" alt="" decoding="async" referrerpolicy="no-referrer">'
+      '" alt="" decoding="async" referrerpolicy="no-referrer">'
     );
   }
 
@@ -2309,9 +2309,6 @@
       '<div class="track-row-sub">' + U.esc(sub) + "</div>" +
       "</div>" +
       '<div class="track-row-actions">' +
-      '<button class="icon-btn row-wave" type="button" data-action="wave-from-track" data-id="' + U.esc(track.id) + '" aria-label="Волна по треку">' +
-      '<svg class="icon"><use href="#i-wave"/></svg>' +
-      "</button>" +
       '<button class="icon-btn row-download' + (UM.downloads && UM.downloads.has(track.id) ? " is-done" : "") + '" type="button" data-action="download" data-id="' + U.esc(track.id) + '" aria-label="Скачать">' +
       '<svg class="icon"><use href="#i-download"/></svg>' +
       "</button>" +
@@ -2948,7 +2945,7 @@
 
   function scArtwork(item, glyphClass) {
     var image = item.artwork
-      ? '<img class="official-thumb-img" src="' + U.esc(item.artwork) + '" alt="" loading="lazy" decoding="async">'
+      ? '<img class="official-thumb-img" src="' + U.esc(item.artwork) + '" alt="" decoding="async">'
       : "";
     return image + '<span class="' + glyphClass + '">' + U.esc(firstGlyph(item.title)) + "</span>";
   }

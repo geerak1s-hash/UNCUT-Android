@@ -570,8 +570,14 @@
           self.scLoading = false;
           self.sc.streamCache[id] = { data: data, ts: Date.now() };
           if (data.duration) track.duration = data.duration;
-          if (data.preview && UM.toast) {
-            UM.toast("Доступен только 30-секундный отрывок");
+          if (data.preview) {
+            if (UM.toast) UM.toast("Полной версии нет — пропускаю");
+            self.scLoading = false;
+            setTimeout(function () {
+              var next = document.querySelector('[data-action="next"]');
+              if (next) next.click();
+            }, 350);
+            return;
           }
 
           self.sc.candidates = self.buildScCandidates(data);
@@ -584,12 +590,12 @@
           self.scLoading = false;
           if (err && err.data && err.data.error === "drm") {
             track.drmConfirmed = true;
-            UM.toast("SoundCloud отдаёт только 30-сек отрывок");
-            self.loadSoundcloudWidget(track, {
-              autoplay: true,
-              position: options.position,
-              visible: false
-            });
+            if (UM.toast) UM.toast("Полной версии нет — пропускаю");
+            self.scLoading = false;
+            setTimeout(function () {
+              var next = document.querySelector('[data-action="next"]');
+              if (next) next.click();
+            }, 350);
             return;
           }
           UM.bus.emit("player:error", { track: track, code: 0 });
