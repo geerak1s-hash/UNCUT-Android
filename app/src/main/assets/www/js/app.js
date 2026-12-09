@@ -895,7 +895,7 @@
     el.waveParams.textContent =
       UM.wave.mode === "playlist"
         ? queueKind + " · " + (UM.wave.index + 1) + "/" + UM.wave.queue.length
-        : "темп " + params.energy + "% · новизна " + params.novelty + "%";
+        : "ИИ · темп " + params.energy + "% · новизна " + params.novelty + "%";
 
     if (!track) {
       var loadingCatalog = !!(UM.jamendo && UM.jamendo.loading);
@@ -2994,7 +2994,7 @@
     UM.wave.refreshUpcoming();
     renderAll();
     UM.tg.haptic("light");
-    UM.toast("Волна обновлена");
+    UM.toast("ИИ обновил подбор");
   }
 
   function rebuildWave() {
@@ -3005,7 +3005,7 @@
     }
     renderAll();
     closeSheets();
-    UM.toast("Волна пересобрана");
+    UM.toast("ИИ пересобрал волну");
   }
 
   function shareCurrent() {
@@ -3160,7 +3160,7 @@
       energy < 35 ? "спокойный" : energy > 68 ? "энергичный" : "средний";
     var noveltyText =
       novelty < 30 ? "знакомые треки" : novelty > 65 ? "много нового" : "иногда что-то новое";
-    return "Волна держит " + energyText + " темп и подмешивает " + noveltyText + ".";
+    return "ИИ держит " + energyText + " темп и подмешивает " + noveltyText + ".";
   }
 
   function armButton(btn, label, action) {

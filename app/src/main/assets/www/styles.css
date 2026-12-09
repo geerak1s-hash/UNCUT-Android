@@ -7160,3 +7160,25 @@ body:not(.is-playing) .now-eq i { animation-play-state: paused; transform: scale
   animation: none !important;
   filter: none !important;
 }
+
+/* ============================================================
+   UNCUT AI — метка умной волны
+   ============================================================ */
+
+.wave-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai-mark {
+  display: inline-flex;
+  align-items: center;
+  height: 14px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--md-primary, #f2f2f4);
+  color: var(--md-on-primary, #0b0b0c);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}

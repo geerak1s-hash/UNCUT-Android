@@ -83,7 +83,7 @@
     })();
   </script>
   <link rel="preconnect" href="https://playback.media-streaming.soundcloud.cloud" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=66">
+  <link rel="stylesheet" href="styles.css?v=67">
   <script>
     // SDK лежит локально: telegram.org может быть недоступен без VPN.
     if (location.hash.indexOf("tgWebApp") !== -1) {
@@ -156,9 +156,9 @@
       <section class="view is-active" data-view="wave" id="viewWave">
         <div class="wave-head">
           <div>
-            <p class="eyebrow">персональный поток</p>
+            <p class="eyebrow wave-eyebrow"><span class="ai-mark">AI</span> персональный поток</p>
             <h1 class="wave-title">Моя волна</h1>
-            <p class="wave-params" id="waveParams">темп 55% · новизна 35%</p>
+            <p class="wave-params" id="waveParams">ИИ · темп 55% · новизна 35%</p>
           </div>
           <div class="wave-head-actions">
             <button class="pill premium-pill" type="button" data-action="open-premium">premium</button>
@@ -204,7 +204,7 @@
             </button>
           </div>
 
-          <p class="reason" id="waveReason">Волна учится на лайках, дизлайках и пропусках</p>
+          <p class="reason" id="waveReason">ИИ учится на лайках, дизлайках и пропусках</p>
         </div>
 
         <div class="next-card">
@@ -717,13 +717,13 @@
         <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
           <svg class="icon"><use href="#i-close"/></svg>
         </button>
-        <span class="sheet-title">настройка волны</span>
+        <span class="sheet-title">UNCUT AI</span>
         <span class="sheet-head-spacer"></span>
       </header>
 
       <div class="sheet-body">
-        <h2 class="sheet-h2">Какая волна сегодня?</h2>
-        <p class="muted">Ползунки влияют на следующие треки. Текущий трек не меняется.</p>
+        <h2 class="sheet-h2">Какой вайб у ИИ?</h2>
+        <p class="muted">ИИ учитывает лайки, дизлайки, пропуски, жанры и темп. Ползунки влияют на следующие треки.</p>
 
         <div class="slider-card">
           <div class="slider-head"><span>Темп</span><span class="slider-value" id="energyValue">55%</span></div>
@@ -737,9 +737,9 @@
           <div class="slider-scale"><span>проверенное</span><span>новое</span></div>
         </div>
 
-        <div class="wave-summary" id="waveSummary">Волна держит средний темп и иногда пробует новое.</div>
+        <div class="wave-summary" id="waveSummary">ИИ держит средний темп и иногда пробует новое.</div>
 
-        <button class="btn btn-primary" type="button" data-action="rebuild-wave">Пересобрать волну</button>
+        <button class="btn btn-primary" type="button" data-action="rebuild-wave">Пересобрать с ИИ</button>
         <button class="btn btn-ghost" type="button" data-action="reset-wave-params">Сбросить настройки</button>
       </div>
     </div>
@@ -1060,7 +1060,7 @@
   <script src="js/core.js"></script>
   <script src="js/catalog.js?v=19"></script>
   <script src="js/hls.light.min.js?v=1"></script>
-  <script src="js/wave.js?v=11"></script>
+  <script src="js/wave.js?v=12"></script>
   <script src="js/playlists.js?v=1"></script>
   <script src="js/player.js?v=37"></script>
   <script src="js/stats.js?v=2"></script>
@@ -1094,6 +1094,6 @@
     }
   })();
   </script>
-  <script src="js/app.js?v=84"></script>
+  <script src="js/app.js?v=85"></script>
 </body>
 </html>

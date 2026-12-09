@@ -87,7 +87,44 @@
   }
 
   function isJunkTrack(track) {
+    if (!track) return true;
+    var title = String(track.title || "").trim().toLowerCase();
+    var artist = String(track.artist || "").trim().toLowerCase();
+    if (!title || title === "без названия" || title === "unknown") return true;
+    if (!artist || artist === "неизвестный" || artist === "unknown" || artist === "va") return true;
+    var duration = Number(track.duration) || 0;
+    if (duration && (duration < 45 || duration > 1200)) return true;
+    var hay = title + " " + artist;
+    if (/conet project|numbers station|test tone|white noise|silence|lecture|audiobook|podcast|radio show|interview/.test(hay)) return true;
+    if (track.genres && track.genres.some(function (genre) {
+      return /spoken|lecture|audiobook|podcast|interview/.test(genre);
+    })) return true;
     return false;
+  }
+
+  function topKeys(map, limit, positiveOnly) {
+    return Object.keys(map || {})
+      .filter(function (key) {
+        return !positiveOnly || Number(map[key]) > 0;
+      })
+      .sort(function (a, b) {
+        return Number(map[b] || 0) - Number(map[a] || 0);
+      })
+      .slice(0, limit || 8);
+  }
+
+  function hasAny(list, set) {
+    if (!list || !list.length || !set || !set.size) return false;
+    for (var i = 0; i < list.length; i++) {
+      if (set.has(list[i])) return true;
+    }
+    return false;
+  }
+
+  function pushUnique(list, seen, track, limit) {
+    if (!track || seen.has(track.id) || list.length >= limit) return;
+    seen.add(track.id);
+    list.push(track);
   }
 
   var W = (UM.wave = {
@@ -99,6 +136,8 @@
     mode: "wave",
     playlistLabel: "",
     queueKind: "",
+    _pool: null,
+    _poolCount: 0,
     isJunkTrack: isJunkTrack,
 
     init: function () {
@@ -203,6 +242,8 @@
     },
 
     rebuild: function (seedId) {
+      this._pool = null;
+      this._poolCount = 0;
       this.mode = "wave";
       this.playlistLabel = "";
       this.queueKind = "";
@@ -404,49 +445,144 @@
 
     /* ---------- подбор ---------- */
 
+    buildPool: function (all) {
+      var p = this.profile;
+      var topArtists = topKeys(p.artists, 14, true);
+      var topGenres = topKeys(p.genres, 10, true);
+      var topMoods = topKeys(p.moods, 6, true);
+
+      var seed = this.seed ? UM.catalog.get(this.seed) : null;
+      if (seed) {
+        if (seed.artist) topArtists.push(seed.artist);
+        (seed.genres || []).forEach(function (genre) { topGenres.push(genre); });
+        (seed.moods || []).forEach(function (mood) { topMoods.push(mood); });
+      }
+
+      var hasTaste = topArtists.length || topGenres.length || topMoods.length || Object.keys(p.likes).length;
+      if (!hasTaste) {
+        var coldSample = sampleTracks(all, 1400);
+        var coldPool = [];
+        var coldSeen = new Set();
+        coldSample.forEach(function (track) {
+          if (!isJunkTrack(track)) pushUnique(coldPool, coldSeen, track, 1400);
+        });
+        return coldPool;
+      }
+
+      Object.keys(p.likes).slice(-30).forEach(function (id) {
+        var liked = UM.catalog.get(id);
+        if (!liked) return;
+        if (liked.artist) topArtists.push(liked.artist);
+        (liked.genres || []).forEach(function (genre) { topGenres.push(genre); });
+      });
+
+      var artistSet = new Set(topArtists.filter(Boolean));
+      var genreSet = new Set(topGenres.filter(Boolean));
+      var moodSet = new Set(topMoods.filter(Boolean));
+      var likedIds = new Set(Object.keys(p.likes));
+
+      var matched = [];
+      var matchedSeen = new Set();
+      var quality = [];
+      var explore = [];
+      var matchedLimit = 700;
+      var qualityLimit = 240;
+      var exploreLimit = 620;
+      var i = 0;
+
+      for (; i < all.length; i++) {
+        var track = all[i];
+        if (!track || isJunkTrack(track)) continue;
+
+        var isLiked = likedIds.has(track.id);
+        var artistMatch = artistSet.has(track.artist);
+        var genreMatch = hasAny(track.genres, genreSet);
+        var moodMatch = hasAny(track.moods, moodSet);
+
+        if (isLiked || artistMatch || genreMatch || moodMatch) {
+          pushUnique(matched, matchedSeen, track, matchedLimit);
+        }
+
+        if (explore.length < exploreLimit) {
+          explore.push(track);
+        } else {
+          var exploreIndex = Math.floor(Math.random() * (i + 1));
+          if (exploreIndex < exploreLimit) explore[exploreIndex] = track;
+        }
+
+        var duration = Number(track.duration) || 0;
+        var goodDuration = !duration || (duration >= 75 && duration <= 600);
+        var hasIdentity = track.image || track.verified || track.officialProfile || track.playbackCount > 0;
+        if (goodDuration && hasIdentity) {
+          if (quality.length < qualityLimit) {
+            quality.push(track);
+          } else {
+            var qualityIndex = Math.floor(Math.random() * (i + 1));
+            if (qualityIndex < qualityLimit) quality[qualityIndex] = track;
+          }
+        }
+      }
+
+      var pool = [];
+      var seen = new Set();
+      matched.forEach(function (track) { pushUnique(pool, seen, track, 1400); });
+      quality.forEach(function (track) { pushUnique(pool, seen, track, 1600); });
+      explore.forEach(function (track) { pushUnique(pool, seen, track, 1900); });
+      return pool;
+    },
+
     pick: function (exclude, artistCounts) {
       var all = UM.catalog.all();
       if (!all.length) return null;
 
-      var base = all.filter(function (track) {
-        return !exclude.has(track.id) && !isJunkTrack(track);
+      if (!this._pool || this._poolCount !== all.length) {
+        this._pool = this.buildPool(all);
+        this._poolCount = all.length;
+      }
+
+      var base = this._pool.filter(function (track) {
+        return track && !exclude.has(track.id) && !isJunkTrack(track);
       });
+      if (!base.length) {
+        this._pool = this.buildPool(all);
+        this._poolCount = all.length;
+        base = this._pool.filter(function (track) {
+          return track && !exclude.has(track.id) && !isJunkTrack(track);
+        });
+      }
       if (!base.length) return null;
 
-      // На больших каталогах не сортируем десятки тысяч треков на каждый
-      // слот волны: берём случайную выборку, этого достаточно для подбора.
-      if (base.length > 1200) base = sampleTracks(base, 1200);
+      var recentWindow = Math.max(6, Math.min(60, Math.round(all.length * 0.12)));
+      var recent = new Set(this.history.slice(0, recentWindow));
 
       if (artistCounts) {
         var diverse = base.filter(function (track) {
-          return (artistCounts[track.artist] || 0) < 2;
+          return (artistCounts[track.artist] || 0) < 1;
         });
-        if (diverse.length >= 4) base = diverse;
+        if (diverse.length >= 6) base = diverse;
       }
 
-      // Не ставим подряд треки одного артиста, если есть из чего выбрать.
       var lastArtists = {};
-      this.history.slice(0, 3).forEach(function (id) {
+      this.history.slice(0, 2).forEach(function (id) {
         var track = UM.catalog.get(id);
         if (track) lastArtists[track.artist] = true;
       });
-      var freshArtists = base.filter(function (track) {
-        return !lastArtists[track.artist];
-      });
-      if (freshArtists.length >= 8) base = freshArtists;
+      if (Object.keys(lastArtists).length) {
+        var freshArtists = base.filter(function (track) {
+          return !lastArtists[track.artist];
+        });
+        if (freshArtists.length >= 6) base = freshArtists;
+      }
 
-      var windowSize = Math.min(this.history.length, Math.max(2, Math.round(all.length * 0.3)));
-      var recent = new Set(this.history.slice(0, windowSize));
-      var fresh = base.filter(function (track) {
-        return !recent.has(track.id);
-      });
-      var pool = fresh.length >= 3 ? fresh : base;
-
-      var undisliked = pool.filter(function (track) {
+      var undisliked = base.filter(function (track) {
         return !W.profile.dislikes[track.id];
       });
-      if (undisliked.length >= 2) pool = undisliked;
+      if (undisliked.length >= 2) base = undisliked;
 
+      var freshPool = base.filter(function (track) {
+        return !recent.has(track.id);
+      });
+      var pool = freshPool.length >= 6 ? freshPool : base;
       if (!pool.length) return null;
 
       var scored = pool
@@ -457,10 +593,11 @@
           return b.score - a.score;
         });
 
-      var top = scored.slice(0, Math.min(7, scored.length));
+      var top = scored.slice(0, Math.min(12, scored.length));
       var max = top[0].score;
+      var temperature = 0.16 + this.profile.novelty * 0.18;
       var weights = top.map(function (entry) {
-        return Math.exp((entry.score - max) / 0.22);
+        return Math.exp((entry.score - max) / temperature);
       });
       var total = weights.reduce(function (sum, weight) {
         return sum + weight;
@@ -477,49 +614,89 @@
 
     score: function (track) {
       var p = this.profile;
-      var artistAff = Math.tanh((p.artists[track.artist] || 0) * 1.2);
+      var artistAff = Math.tanh((p.artists[track.artist] || 0) * 1.35);
       var genreAff = average(
-        track.genres.map(function (genre) {
-          return Math.tanh((p.genres[genre] || 0) * 1.1);
+        (track.genres || []).map(function (genre) {
+          return Math.tanh((p.genres[genre] || 0) * 1.15);
         })
       );
       var moodAff = average(
-        track.moods.map(function (mood) {
+        (track.moods || []).map(function (mood) {
           return Math.tanh((p.moods[mood] || 0) * 1.1);
         })
       );
 
-      var energyFit = 1 - Math.abs(track.energy - p.energy);
+      var energyFit = 1 - Math.abs((track.energy == null ? 0.5 : track.energy) - p.energy);
       var plays = p.plays[track.id] || 0;
-      var novelty = p.novelty * (1 - Math.min(plays / 3, 1));
+      var skips = p.skips[track.id] || 0;
+      var novelty = p.novelty * (1 - Math.min(plays / 2, 1));
       var familiar = (1 - p.novelty) * Math.min(plays / 2, 1);
-      var jitter = (Math.random() * 2 - 1) * (0.1 + p.novelty * 0.22);
+      var jitter = (Math.random() * 2 - 1) * (0.08 + p.novelty * 0.2);
 
       var score =
-        0.55 +
-        artistAff * 0.35 +
-        genreAff * 0.8 +
-        moodAff * 0.5 +
-        energyFit * 0.55 +
-        novelty * 0.85 +
-        familiar * 0.15 +
+        0.35 +
+        artistAff * 0.45 +
+        genreAff * 0.95 +
+        moodAff * 0.55 +
+        energyFit * 0.6 +
+        novelty * 0.78 +
+        familiar * 0.2 +
         jitter;
 
+      score += Math.min(plays, 3) * 0.08;
+      score -= Math.min(skips, 3) * 0.55;
+
+      if (track.verified || track.officialProfile) score += 0.12;
+      if (track.image) score += 0.04;
+      if (track.source === "archive") score -= 0.08;
+      if (track.playbackCount > 0) score += Math.min(Math.log(track.playbackCount + 1) / 20, 0.12);
+
+      var duration = Number(track.duration) || 0;
+      if (duration && (duration < 60 || duration > 900)) score -= 0.25;
+      else if (duration >= 90 && duration <= 480) score += 0.06;
+
       var sameArtist = 0;
+      var queuedGenres = {};
       this.queue.forEach(function (item) {
         var queued = UM.catalog.get(item.id);
-        if (queued && queued.artist === track.artist) sameArtist++;
+        if (!queued) return;
+        if (queued.artist === track.artist) sameArtist++;
+        (queued.genres || []).forEach(function (genre) {
+          queuedGenres[genre] = (queuedGenres[genre] || 0) + 1;
+        });
       });
-      score -= sameArtist * 0.22;
+      score -= sameArtist * 0.3;
+      var genreOverlap = (track.genres || []).filter(function (genre) {
+        return queuedGenres[genre];
+      }).length;
+      score -= genreOverlap * 0.07;
 
-      var recentArtist = this.history.slice(0, 6).some(function (id) {
+      var historyIndex = this.history.indexOf(track.id);
+      if (historyIndex >= 0) {
+        if (historyIndex < 8) score -= 0.9;
+        else if (historyIndex < 25) score -= 0.35;
+        else score -= 0.12;
+      }
+
+      var recentArtist = this.history.slice(0, 5).some(function (id) {
         var played = UM.catalog.get(id);
         return played && played.artist === track.artist;
       });
-      if (recentArtist) score -= 0.4;
+      if (recentArtist) score -= 0.35;
 
-      if (p.likes[track.id]) score += 0.25;
-      if (p.dislikes[track.id]) score -= 2.2;
+      var lastItem = this.queue.length ? this.queue[this.queue.length - 1] : null;
+      var lastTrack = lastItem ? UM.catalog.get(lastItem.id) : this.currentTrack();
+      if (lastTrack && lastTrack.id !== track.id) {
+        var jump = Math.abs((track.energy == null ? 0.5 : track.energy) - (lastTrack.energy == null ? 0.5 : lastTrack.energy));
+        score -= jump * 0.24;
+        var flowOverlap = (track.genres || []).some(function (genre) {
+          return (lastTrack.genres || []).indexOf(genre) >= 0;
+        });
+        if (flowOverlap) score += 0.08;
+      }
+
+      if (p.likes[track.id]) score += 0.3;
+      if (p.dislikes[track.id]) score -= 3;
 
       if (this.seed) {
         var seedTrack = UM.catalog.get(this.seed);
@@ -530,7 +707,7 @@
             if (seedGenres.indexOf(genre) >= 0) seedOverlap++;
           });
           score += Math.min(seedOverlap, 2) * 0.35;
-          score += (1 - Math.abs((track.energy || 0.5) - (seedTrack.energy || 0.5))) * 0.22;
+          score += (1 - Math.abs((track.energy == null ? 0.5 : track.energy) - (seedTrack.energy == null ? 0.5 : seedTrack.energy))) * 0.22;
         }
       }
 
@@ -539,36 +716,46 @@
 
     reasonFor: function (track) {
       var p = this.profile;
-      if (p.likes[track.id]) return "Трек из ваших лайков";
+      if (p.likes[track.id]) return "ИИ: трек из ваших лайков";
 
       var artistScore = p.artists[track.artist] || 0;
-      if (artistScore > 0.55) return "Вы часто слушаете " + track.artist;
+      if (artistScore > 0.55) return "ИИ: вы часто слушаете " + track.artist;
 
       var bestGenre = "";
       var bestScore = 0;
-      track.genres.forEach(function (genre) {
+      (track.genres || []).forEach(function (genre) {
         var value = p.genres[genre] || 0;
         if (value > bestScore) {
           bestScore = value;
           bestGenre = genre;
         }
       });
-      if (bestScore > 0.35) return "Похоже на " + bestGenre + " — ваш жанр";
+      if (bestScore > 0.35) return "ИИ: ваш жанр — " + bestGenre;
 
       var bestMood = "";
       var bestMoodScore = 0;
-      track.moods.forEach(function (mood) {
+      (track.moods || []).forEach(function (mood) {
         var value = p.moods[mood] || 0;
         if (value > bestMoodScore) {
           bestMoodScore = value;
           bestMood = mood;
         }
       });
-      if (bestMoodScore > 0.35) return "Настроение: " + bestMood;
+      if (bestMoodScore > 0.35) return "ИИ: настроение — " + bestMood;
 
-      if (p.novelty > 0.6) return "Новое для вас, но в духе волны";
-      if (Math.abs(track.energy - p.energy) < 0.1) return "Попадает в темп волны";
-      return "Продолжение вашей волны";
+      if (this.seed) {
+        var seedTrack = UM.catalog.get(this.seed);
+        if (seedTrack && seedTrack.id !== track.id) {
+          var overlap = (track.genres || []).some(function (genre) {
+            return (seedTrack.genres || []).indexOf(genre) >= 0;
+          });
+          if (overlap) return "ИИ: похоже на " + (seedTrack.artist || "ваш трек");
+        }
+      }
+
+      if (p.novelty > 0.6) return "ИИ: новое, но в вашем вкусе";
+      if (Math.abs((track.energy == null ? 0.5 : track.energy) - p.energy) < 0.1) return "ИИ: попадает в темп волны";
+      return "ИИ: продолжает вашу волну";
     },
 
     /* ---------- обратная связь ---------- */
@@ -610,6 +797,8 @@
         use(id, { artist: 0.18 * Math.min(count, 2), genre: 0.08 * Math.min(count, 2), mood: 0.06 * Math.min(count, 2) }, -1);
       });
 
+      this._pool = null;
+      this._poolCount = 0;
       this.profile.updated = Date.now();
       this.emitProfile();
     },
@@ -679,6 +868,8 @@
     setParams: function (energy, novelty) {
       if (isFinite(energy)) this.profile.energy = U.clamp(energy, 0, 1);
       if (isFinite(novelty)) this.profile.novelty = U.clamp(novelty, 0, 1);
+      this._pool = null;
+      this._poolCount = 0;
       this.emitProfile();
       this.refreshUpcoming();
     },
