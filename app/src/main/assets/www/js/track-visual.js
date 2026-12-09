@@ -66,18 +66,9 @@
   }
 
   function apply(track) {
+    // Без canvas/CORS: лишняя загрузка обложек и работа на слабых устройствах.
     if (!track) { applyColors(fallback(null)); return; }
-    var colors = fallback(track);
-    applyColors(colors);
-    var url = String(track.image || "");
-    if (!url) return;
-    if (window.UncutAndroid && url.indexOf("/api/") === 0) url = "https://uncutmusic.vercel.app" + url;
-    if (cache[url]) { applyColors(cache[url]); return; }
-    fromImage(url).then(function (palette) {
-      if (!palette) return;
-      cache[url] = palette;
-      applyColors(palette);
-    }).catch(function () {});
+    applyColors(fallback(track));
   }
 
   UM.trackVisual = { apply: apply };

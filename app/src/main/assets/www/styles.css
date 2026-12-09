@@ -7050,3 +7050,101 @@ body:not(.is-playing) .now-eq i { animation-play-state: paused; transform: scale
 .miniplayer { background: rgba(15, 15, 17, .97); }
 .tabbar { background: rgba(15, 15, 17, .97); }
 .sheet-backdrop { background: rgba(0, 0, 0, .55); }
+
+/* ============================================================
+   MAX SMOOTH — без blur-фонов, лёгкий сплэш, меньше кнопок
+   ============================================================ */
+
+.boot-aura, .boot-bars { display: none !important; }
+.boot-splash {
+  background: var(--bg);
+  transition: opacity .22s ease, visibility .22s;
+}
+.boot-splash.is-hidden { transform: none; }
+.boot-logo { animation: bootLogo .3s ease both; }
+.boot-mark { animation: none; box-shadow: none; }
+
+.wave-aura, .now-backdrop { display: none !important; }
+
+.wave-stage::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  z-index: 0;
+  width: min(92vw, 380px);
+  height: min(92vw, 380px);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--track-a, #7c5cff) 55%, transparent), transparent 62%),
+    radial-gradient(circle at 70% 65%, color-mix(in srgb, var(--track-b, #ff5c8a) 45%, transparent), transparent 60%);
+  opacity: calc(.18 + var(--vol, .8) * .34);
+  transition: opacity .12s linear;
+  pointer-events: none;
+}
+#nowSheet .now-panel::before {
+  opacity: calc(.22 + var(--vol, .8) * .52) !important;
+  transition: opacity .12s linear !important;
+}
+#nowSheet .now-panel::after {
+  opacity: calc(.02 + var(--vol, .8) * .38) !important;
+  transition: opacity .12s linear !important;
+}
+#volumeSheet .volume-now {
+  box-shadow: 0 18px 46px rgba(255, 255, 255, calc(var(--vol, .8) * .07));
+}
+
+.now-panel .action-row,
+.now-panel .now-collapse { display: none !important; }
+
+.lite .cover,
+.lite .cover-lg,
+.lite .cover-xl,
+.lite .ctrl-main,
+.lite .miniplayer,
+.lite .tabbar,
+.lite .premium-card,
+.lite .wrapped-card,
+.lite .next-card {
+  box-shadow: none !important;
+}
+.lite .wave-stage::before,
+.lite .now-panel::before,
+.lite .now-eq i { animation: none !important; }
+.lite .now-eq i { transform: scaleY(.5); opacity: .4; }
+.lite .wave-stage.track-switch .cover-lg,
+.lite .wave-stage.track-switch .wave-meta,
+.lite .now-body.track-switch .cover-xl,
+.lite .now-body.track-switch .now-meta,
+.lite .mini-body.track-switch .cover-xs,
+.lite .mini-body.track-switch .mini-meta,
+.lite .view.is-active {
+  animation: none !important;
+}
+.lite .sheet-panel { transition-duration: .24s; }
+
+/* ============================================================
+   PLAY BUTTON — solid, без стекла + анимация даже в lite
+   ============================================================ */
+
+.ctrl-main {
+  width: 62px;
+  height: 62px;
+  background: var(--md-primary, #f2f2f4);
+  color: var(--md-on-primary, #0b0b0c);
+  border: 1px solid rgba(0, 0, 0, .12);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .26);
+  filter: none;
+}
+.ctrl-main:hover { background: var(--md-primary, #f2f2f4); filter: brightness(1.04); }
+.ctrl-main .icon { width: 24px; height: 24px; }
+
+.lite .wave-stage.track-switch .cover-lg,
+.lite .wave-stage.track-switch .wave-meta,
+.lite .now-body.track-switch .cover-xl,
+.lite .now-body.track-switch .now-meta,
+.lite .mini-body.track-switch .cover-xs,
+.lite .mini-body.track-switch .mini-meta {
+  animation: trackFadeIn .3s cubic-bezier(.2, .8, .2, 1) both !important;
+}

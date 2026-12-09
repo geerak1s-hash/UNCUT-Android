@@ -232,6 +232,11 @@
      ------------------------------------------------------------ */
 
   async function init() {
+    try {
+      var cores = Number(navigator.hardwareConcurrency) || 0;
+      var mem = Number(navigator.deviceMemory) || 0;
+      if ((cores && cores <= 4) || (mem && mem <= 4)) document.documentElement.classList.add("lite");
+    } catch (err) {}
     UM.tg.init();
 
     var tgId = UM.tg.userId();
@@ -280,16 +285,20 @@
 
     state.currentId = UM.wave.current() ? UM.wave.current().id : null;
     updateTabUI();
-    renderAll();
-    renderJamendo();
-    renderAudius();
-    renderArtistChips();
-    renderThemeChoices();
-    renderPremium();
+    renderWave();
+    renderMini();
     renderProfileButton();
     restoreSession();
     setupBackButton();
     hideBootSplash();
+
+    setTimeout(function () {
+      renderJamendo();
+      renderAudius();
+      renderArtistChips();
+      renderThemeChoices();
+      renderPremium();
+    }, 30);
 
     setTimeout(function () {
       if (UM.soundcloud) { try { UM.soundcloud.init(); } catch (err) {} }
@@ -1522,12 +1531,12 @@
   function hideBootSplash() {
     var splash = document.getElementById("bootSplash");
     if (!splash || splash.classList.contains("is-hidden")) return;
-    var wait = Math.max(0, 450 - (Date.now() - bootStartedAt));
+    var wait = Math.max(0, 280 - (Date.now() - bootStartedAt));
     setTimeout(function () {
       splash.classList.add("is-hidden");
       setTimeout(function () {
         if (splash.parentNode) splash.parentNode.removeChild(splash);
-      }, 420);
+      }, 300);
     }, wait);
   }
 
@@ -2846,6 +2855,7 @@
       autoplay: options.autoplay === true,
       position: 0
     });
+    animateTrackSwitch();
     renderPlaybackState();
   }
 
@@ -2863,6 +2873,7 @@
     UM.wave.startFrom(id);
     state.currentId = id;
     UM.player.load(track, { autoplay: autoplay === true, position: 0 });
+    animateTrackSwitch();
     UM.tg.haptic("light");
     renderPlaybackState();
   }
@@ -5493,9 +5504,25 @@
       clearTimeout(catalogRenderTimer);
       catalogRenderTimer = setTimeout(function () {
         catalogRenderTimer = null;
+        if (state.openSheet === "playlistSheet") {
+          renderPlaylistSheet();
+          renderMini();
+          return;
+        }
+        if (state.openSheet === "playlistPickerSheet") {
+          renderPlaylistPicker();
+          renderMini();
+          return;
+        }
         if (state.openSheet === "artistSheet") {
           renderArtistSheet();
           renderMini();
+          return;
+        }
+        if (state.tab === "wave") {
+          renderWave();
+          renderMini();
+          if (state.openSheet === "nowSheet") renderSheetData();
           return;
         }
         if (state.tab === "search") {
@@ -5504,10 +5531,18 @@
           if (state.openSheet === "nowSheet") renderSheetData();
           return;
         }
+        if (state.tab === "library") {
+          renderLibrary();
+          renderMini();
+          if (state.openSheet === "nowSheet") renderSheetData();
+          return;
+        }
+        if (state.tab === "downloads") {
+          renderDownloads();
+          renderMini();
+          return;
+        }
         renderAll();
-        if (state.openSheet === "playlistSheet") renderPlaylistSheet();
-        if (state.openSheet === "playlistPickerSheet") renderPlaylistPicker();
-        if (state.openSheet === "artistSheet") renderArtistSheet();
       }, 90);
     });
 
