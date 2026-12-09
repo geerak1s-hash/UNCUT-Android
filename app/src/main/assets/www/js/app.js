@@ -239,6 +239,14 @@
     loadTheme();
 
     UM.catalog.init();
+    if (window.UM_EXTRA_TRACKS && UM.catalog.ingestArchive) {
+      try {
+        UM.catalog.ingestArchive(window.UM_EXTRA_TRACKS);
+        state.archiveLoaded = true;
+      } catch (err) {
+        /* локальный каталог */
+      }
+    }
     if (UM.soundcloud) UM.soundcloud.init();
     if (UM.downloads) UM.downloads.init();
     if (UM.premium) UM.premium.init();
