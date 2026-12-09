@@ -109,10 +109,12 @@
         var src = (item && item.source) || "demo";
         if (src === "archive" && isArchiveJunk(item)) return;
         var track = normalizeTrack(item, src);
+        if (track && track.source === "soundcloud" && (track.drmConfirmed || (Number(track.duration) > 0 && Number(track.duration) <= 31))) continue;
         if (track) C.tracks.push(track);
       });
       external.forEach(function (item) {
         var track = normalizeTrack(item, "external");
+        if (track && track.source === "soundcloud" && (track.drmConfirmed || (Number(track.duration) > 0 && Number(track.duration) <= 31))) return;
         if (track) C.tracks.push(track);
       });
 
@@ -199,6 +201,7 @@
       list.forEach(function (raw) {
         var track = normalizeTrack(raw, source);
         if (!track) return;
+        if (track.source === "soundcloud" && (track.drmConfirmed || (Number(track.duration) > 0 && Number(track.duration) <= 31))) return;
         if (C.map.has(track.id) || seenUrls.has(track.url)) return;
         C.tracks.push(track);
         C.map.set(track.id, track);

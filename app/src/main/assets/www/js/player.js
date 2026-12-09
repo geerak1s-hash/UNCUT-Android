@@ -379,7 +379,7 @@
       var candidates = sc.candidates || [];
       var candidate = candidates[index];
       if (!candidate) {
-        this.loadSoundcloudWidget(track, options);
+        this.skipUnplayable(track);
         return;
       }
 
@@ -477,7 +477,8 @@
         return;
       }
 
-      this.loadSoundcloudWidget(track, options);
+      this.skipUnplayable(track);
+      return;
     },
 
     loadSoundcloudStream: function (track, options) {
@@ -571,6 +572,7 @@
           self.sc.streamCache[id] = { data: data, ts: Date.now() };
           if (data.duration) track.duration = data.duration;
           if (data.preview) {
+            track.drmConfirmed = true;
             if (UM.toast) UM.toast("Полной версии нет — пропускаю");
             self.scLoading = false;
             setTimeout(function () {
@@ -606,11 +608,11 @@
       options = options || {};
       var self = this;
       if (!UM.youtube || !UM.youtube.resolve) {
-        this.loadSoundcloudWidget(track, options);
+        this.skipUnplayable(track);
         return;
       }
       if (track.youtubeTried) {
-        this.loadSoundcloudWidget(track, options);
+        this.skipUnplayable(track);
         return;
       }
       track.youtubeTried = true;
@@ -636,8 +638,18 @@
         })
         .catch(function () {
           track.youtubeTried = false;
-          self.loadSoundcloudWidget(track, options);
+          self.skipUnplayable(track);
         });
+    },
+
+    skipUnplayable: function (track, message) {
+      this.scLoading = false;
+      if (this.clearScWatchdog) this.clearScWatchdog();
+      if (UM.toast) UM.toast(message || "Нет полной версии — пропускаю");
+      setTimeout(function () {
+        var next = document.querySelector('[data-action="next"]');
+        if (next) next.click();
+      }, 320);
     },
 
     loadSoundcloudWidget: function (track, options) {
@@ -887,12 +899,7 @@
 
       if (track.source === "soundcloud" || track.playback === "soundcloud") {
         if (track.drmConfirmed) {
-          UM.toast("SoundCloud отдаёт только 30-сек отрывок");
-          this.loadSoundcloudWidget(track, {
-            autoplay: options.autoplay === true,
-            position: options.position,
-            visible: false
-          });
+          this.skipUnplayable(track);
           return;
         }
         this.loadSoundcloudStream(track, options);

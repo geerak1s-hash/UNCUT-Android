@@ -124,9 +124,8 @@
   function toRaw(item, artist) {
     if (!item || !item.id || !item.url) return null;
     if (String(item.policy || "").toUpperCase() === "SNIP") return null;
-    if (item.monetized) return null;
     if (censored(item)) return null;
-    if (Number(item.duration) > 0 && Number(item.duration) < 30) return null;
+    if (Number(item.duration) > 0 && Number(item.duration) <= 31) return null;
     return {
       id: idFor(item),
       title: item.title || "Без названия",
