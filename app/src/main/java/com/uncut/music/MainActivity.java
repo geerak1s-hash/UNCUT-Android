@@ -28,7 +28,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
 public class MainActivity extends Activity {
-    private static final String START_URL = "https://uncutmusic.vercel.app/?app=229";
+    private static final String START_URL = "https://uncutmusic.vercel.app/?app=230";
     private WebView webView;
 
     private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
