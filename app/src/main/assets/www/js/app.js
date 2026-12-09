@@ -247,6 +247,10 @@
         /* локальный каталог */
       }
     }
+    if (UM.sharedCatalog) {
+      try { UM.sharedCatalog.init(); } catch (err) {}
+      try { UM.sharedCatalog.load(); } catch (err) {}
+    }
     if (UM.soundcloud) UM.soundcloud.init();
     if (UM.downloads) UM.downloads.init();
     if (UM.premium) UM.premium.init();

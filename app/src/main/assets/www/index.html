@@ -83,7 +83,7 @@
     })();
   </script>
   <link rel="preconnect" href="https://playback.media-streaming.soundcloud.cloud" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=49">
+  <link rel="stylesheet" href="styles.css?v=51">
   <script>
     // SDK лежит локально: telegram.org может быть недоступен без VPN.
     if (location.hash.indexOf("tgWebApp") !== -1) {
@@ -302,6 +302,28 @@
         </div>
 
         <div class="lib-panel" id="panelImport">
+          <div class="import-card link-import-card">
+            <h2>Импорт по ссылке</h2>
+            <p class="muted">Spotify, SoundCloud, Apple Music, Deezer, YouTube. Трек, альбом или плейлист — найдём играбельные версии и добавим в общий каталог.</p>
+            <div class="link-import-row">
+              <input id="linkImportUrl" class="link-input" type="url" placeholder="https://open.spotify.com/track/…" autocomplete="off" spellcheck="false">
+              <button class="btn btn-primary" type="button" data-link-action="find" id="linkFindBtn">Найти</button>
+            </div>
+            <p class="hint" id="linkImportStatus">Вставь ссылку — покажем, что удалось найти.</p>
+            <div class="link-results" id="linkImportResults" hidden></div>
+            <div class="link-actions" id="linkImportActions" hidden>
+              <button class="btn btn-primary" type="button" data-link-action="publish-all">Добавить всё в общий каталог</button>
+            </div>
+            <details class="import-block link-key-block" id="catalogKeyBlock" hidden>
+              <summary>Ключ публикации</summary>
+              <p class="muted small">Один раз введи ключ — и треки будут добавляться в общий каталог для всех.</p>
+              <div class="link-import-row">
+                <input id="catalogKey" class="link-input" type="password" placeholder="catalog-…" autocomplete="off">
+                <button class="btn" type="button" data-link-action="save-key">Сохранить</button>
+              </div>
+            </details>
+          </div>
+
           <div class="import-card">
             <h2>Добавить музыку</h2>
             <p class="muted">Свои файлы, прямые ссылки на аудио или JSON-каталог. Всё остаётся в вашем плеере.</p>
@@ -1022,6 +1044,7 @@
   <script src="js/downloads.js?v=4"></script>
   <script src="js/youtube.js?v=2"></script>
   <script src="catalog-local.js"></script>
-  <script src="js/app.js?v=67"></script>
+  <script src="js/shared-catalog.js?v=1"></script>
+  <script src="js/app.js?v=69"></script>
 </body>
 </html>
