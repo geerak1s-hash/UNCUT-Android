@@ -28,7 +28,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
 public class MainActivity extends Activity {
-    private static final String START_URL = "https://uncutmusic.vercel.app/?app=230";
+    private static final String START_URL = "https://appassets.androidplatform.net/assets/www/index.html?app=231";
     private WebView webView;
 
     private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
@@ -140,6 +140,11 @@ public class MainActivity extends Activity {
                             else if (asset.endsWith(".json")) mime = "application/json";
                             else if (asset.endsWith(".jpg") || asset.endsWith(".jpeg")) mime = "image/jpeg";
                             else if (asset.endsWith(".png")) mime = "image/png";
+                            else if (asset.endsWith(".css")) mime = "text/css";
+                            else if (asset.endsWith(".js")) mime = "application/javascript";
+                            else if (asset.endsWith(".html")) mime = "text/html";
+                            else if (asset.endsWith(".svg")) mime = "image/svg+xml";
+                            else if (asset.endsWith(".woff2")) mime = "font/woff2";
                             return new WebResourceResponse(mime, null, input);
                         } catch (Exception err) {
                             return new WebResourceResponse(

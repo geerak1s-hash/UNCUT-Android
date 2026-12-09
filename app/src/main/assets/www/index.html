@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <script>
+(function () {
+  var API = "https://uncutmusic.vercel.app";
+  function fix(value) {
+    if (typeof value === "string" && value.indexOf("/api/") === 0) return API + value;
+    if (Array.isArray(value)) return value.map(fix);
+    if (value && typeof value === "object") {
+      var out = {};
+      Object.keys(value).forEach(function (key) { out[key] = fix(value[key]); });
+      return out;
+    }
+    return value;
+  }
+  var originalFetch = window.fetch;
+  window.fetch = function (input, init) {
+    var url = typeof input === "string" ? input : (input && input.url);
+    if (url && url.indexOf("/api/") === 0) {
+      input = typeof input === "string" ? API + input : new Request(API + url, input);
+    }
+    return originalFetch.call(this, input, init).then(function (response) {
+      var type = response.headers.get("content-type") || "";
+      if (type.indexOf("application/json") !== 0) return response;
+      return response.clone().json().then(function (data) {
+        return new Response(JSON.stringify(fix(data)), {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers
+        });
+      }).catch(function () { return response; });
+    });
+  };
+  var originalOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (method, url) {
+    var args = Array.prototype.slice.call(arguments);
+    if (typeof url === "string" && url.indexOf("/api/") === 0) args[1] = API + url;
+    return originalOpen.apply(this, args);
+  };
+})();
+</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="UNCUT — музыкальный плеер с персональной волной для Telegram Mini Apps.">
+  <title>UNCUT — моя волна</title>
+  <script>
+    // Тему применяем до отрисовки, чтобы не было вспышки чужой палитры.
+    (function () {
+      try {
+        var theme = localStorage.getItem("uncut:theme") || "";
+        if (!theme) {
+          var key = "";
+          for (var i = 0; i < localStorage.length; i++) {
+            var name = localStorage.key(i) || "";
+            if (name.indexOf(":themeV1") !== -1) { key = name; break; }
+          }
+          if (key) {
+            var value = JSON.parse(localStorage.getItem(key));
+            if (value) theme = value;
+          }
+        }
+        if (theme) document.documentElement.setAttribute("data-theme", theme);
+      } catch (err) { /* noop */ }
+    })();
+  </script>
+  <link rel="preconnect" href="https://playback.media-streaming.soundcloud.cloud" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=49">
+  <script>
+    // SDK лежит локально: telegram.org может быть недоступен без VPN.
+    if (location.hash.indexOf("tgWebApp") !== -1) {
+      document.write('<script src="js/telegram-web-app.js?v=1"><\/script>');
+    }
+  </script>
+</head>
+<body>
+  <div class="boot-splash" id="bootSplash" aria-hidden="true">
+    <div class="boot-aura"></div>
+    <div class="boot-logo">
+      <span class="boot-mark">U</span>
+      <span class="boot-word">UNCUT</span>
+    </div>
+    <div class="boot-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <p class="boot-tag">разбуди волну</p>
+  </div>
+
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.6 4.9c0-.86.94-1.39 1.67-.94l11.1 6.6c.73.44.73 1.5 0 1.94l-11.1 6.6a1.1 1.1 0 0 1-1.67-.95V4.9Z" fill="currentColor"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11.2m0 0 4.2-4.2m-4.2 4.2-4.2-4.2M4.8 19.5h14.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.4 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9L3.5 9.6l5.9-.8L12 3.4Z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.2" y="4.5" width="3.8" height="15" rx="1.5" fill="currentColor"/><rect x="14" y="4.5" width="3.8" height="15" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5.4c0-.76.83-1.23 1.48-.84l9.8 6.6c.6.4.6 1.28 0 1.68l-9.8 6.6A.97.97 0 0 1 5 18.6V5.4Z" fill="currentColor"/><rect x="17.6" y="4.6" width="2.2" height="14.8" rx="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5.4c0-.76-.83-1.23-1.48-.84l-9.8 6.6c-.6.4-.6 1.28 0 1.68l9.8 6.6c.65.39 1.48-.08 1.48-.84V5.4Z" fill="currentColor"/><rect x="4.2" y="4.6" width="2.2" height="14.8" rx="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.1 4.9 13a4.55 4.55 0 0 1 6.44-6.44l.66.67.66-.67A4.55 4.55 0 1 1 19.1 13L12 20.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M12 20.1 4.9 13a4.55 4.55 0 0 1 6.44-6.44l.66.67.66-.67A4.55 4.55 0 1 1 19.1 13L12 20.1Z" fill="currentColor"/></symbol>
+    <symbol id="i-dislike" viewBox="0 0 24 24"><path d="M17 14V2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16.2 16.2 4.3 4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2.3l2.1-6.2 3.3 12.4 2.7-9.4 1.8 5.2H21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.3" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6.5h7M15.5 6.5H20M4 12h12M20 12h0M4 17.5h3M11.5 17.5H20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="13" cy="6.5" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="18" cy="12" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9.2" cy="17.5" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m5.5 9 6.5 6.5L18.5 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3.2A1.8 1.8 0 0 0 5.8 20h12.4a1.8 1.8 0 0 0 1.8-1.8V15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.8a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M14 10.2a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8c0-.44.36-.8.8-.8h3.4c.44 0 .8.36.8.8V7M6.5 7l.8 12.1c.03.5.45.9.95.9h7.5c.5 0 .92-.4.95-.9L18 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5.5M12 7.7v.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.2c.5 4.3 2.6 6.6 6.8 7.3-4.2.7-6.3 3-6.8 7.3-.5-4.3-2.6-6.6-6.8-7.3 4.2-.7 6.3-3 6.8-7.3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M18.6 16.3c.2 1.6 1 2.4 2.4 2.7-1.4.3-2.2 1.1-2.4 2.7-.2-1.6-1-2.4-2.4-2.7 1.4-.3 2.2-1.1 2.4-2.7Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M19.5 4.5V9H15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17.5" cy="5.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17.5" cy="18.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8.3 10.8 6.9-4M8.3 13.2l6.9 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.2 18.2h9.5a4.15 4.15 0 0 0 .77-8.23A6.05 6.05 0 0 0 5.72 9.1a4.6 4.6 0 0 0 1.48 9.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6.5h11M4 12h11M4 17.5h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M18.5 13.3v6.2M18.5 13.3l2.5-.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="17" cy="19.6" r="1.7" fill="currentColor"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.2h3.6L13 5v14l-5.4-4.2H4V9.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16.2 8.8a4.8 4.8 0 0 1 0 6.4M18.8 6.3a8.2 8.2 0 0 1 0 11.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4 9.2h3.6L13 5v14l-5.4-4.2H4V9.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m16.3 9.2 5 5.6M21.3 9.2l-5 5.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-copy">
+          <span class="brand-name">UNCUT</span>
+          <span class="brand-tag">Разбуди волну</span>
+        </span>
+      </div>
+      <div class="topbar-actions">
+        <button class="avatar-btn" type="button" id="profileBtn" data-action="open-profile" aria-label="Мой профиль">
+          <img class="avatar-img" id="profileBtnAvatar" alt="" hidden>
+          <span id="profileBtnInitials">Г</span>
+        </button>
+        <button class="icon-btn" type="button" data-action="open-settings" aria-label="Настройки">
+          <svg class="icon"><use href="#i-sliders"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="views" id="views">
+      <section class="view is-active" data-view="wave" id="viewWave">
+        <div class="wave-head">
+          <div>
+            <p class="eyebrow">персональный поток</p>
+            <h1 class="wave-title">Моя волна</h1>
+            <p class="wave-params" id="waveParams">темп 55% · новизна 35%</p>
+          </div>
+          <div class="wave-head-actions">
+            <button class="pill premium-pill" type="button" data-action="open-premium">premium</button>
+            <button class="pill" type="button" data-action="open-wave-settings">настроить</button>
+          </div>
+        </div>
+
+        <div class="wave-stage">
+          <div class="wave-aura" id="waveAura" aria-hidden="true"></div>
+          <button class="cover cover-lg" id="waveCover" data-cover="0" type="button" data-action="open-now" aria-label="Открыть плеер">
+            <img class="cover-img" id="waveCoverImg" alt="" decoding="async" hidden>
+            <span class="cover-glyph" id="waveGlyph">U</span>
+            <span class="rings" aria-hidden="true"></span>
+          </button>
+
+          <div class="wave-meta">
+            <h2 class="track-title" id="waveTitle">Загрузка…</h2>
+            <button class="track-artist artist-link" type="button" id="waveArtist" data-action="open-artist">—</button>
+          </div>
+
+          <div class="progress-row">
+            <span class="time" id="waveTime">0:00</span>
+            <input class="range seek" type="range" id="seekWave" min="0" max="1000" value="0" step="1" aria-label="Позиция трека">
+            <span class="time" id="waveDuration">0:00</span>
+          </div>
+
+          <div class="controls">
+            <button class="ctrl ctrl-sm" type="button" data-action="dislike" aria-label="Не нравится" aria-pressed="false">
+              <svg class="icon"><use href="#i-dislike"/></svg>
+            </button>
+            <button class="ctrl" type="button" data-action="prev" aria-label="Предыдущий трек">
+              <svg class="icon"><use href="#i-prev"/></svg>
+            </button>
+            <button class="ctrl ctrl-main" type="button" data-action="playpause" aria-label="Играть">
+              <svg class="icon icon-play"><use href="#i-play"/></svg>
+              <svg class="icon icon-pause"><use href="#i-pause"/></svg>
+            </button>
+            <button class="ctrl" type="button" data-action="next" aria-label="Следующий трек">
+              <svg class="icon"><use href="#i-next"/></svg>
+            </button>
+            <button class="ctrl ctrl-sm" type="button" data-action="like" aria-label="Нравится" aria-pressed="false">
+              <svg class="icon"><use href="#i-heart"/></svg>
+            </button>
+          </div>
+
+          <p class="reason" id="waveReason">Волна учится на лайках, дизлайках и пропусках</p>
+        </div>
+
+        <div class="next-card">
+          <div class="next-label">далее в волне</div>
+          <div class="next-track">
+            <div class="cover cover-xs" id="nextCover" data-cover="1">
+              <img class="cover-img" id="nextCoverImg" alt="" loading="lazy" decoding="async" hidden>
+              <span class="cover-glyph" id="nextGlyph">N</span>
+            </div>
+            <div class="next-meta">
+              <div class="next-title" id="nextTitle">—</div>
+              <div class="next-artist muted" id="nextArtist">—</div>
+            </div>
+            <button class="icon-btn" type="button" data-action="refresh-wave" aria-label="Обновить волну">
+              <svg class="icon"><use href="#i-refresh"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="learn-card">
+          <div class="learn-icon"><svg class="icon"><use href="#i-spark"/></svg></div>
+          <div>
+            <strong>Волна запоминает выбор</strong>
+            <p>Лайк поднимет похожие треки, дизлайк и ранний пропуск — уберут их из потока. Всё хранится на вашем устройстве.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" data-view="search" id="viewSearch">
+        <div class="view-head">
+          <p class="eyebrow">библиотека</p>
+          <h1 class="view-title">Поиск</h1>
+        </div>
+        <label class="search-field">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input id="searchInput" type="search" placeholder="Треки, артисты, жанры" autocomplete="off" enterkeyhint="search">
+          <button class="clear-search" type="button" data-action="clear-search" aria-label="Очистить поиск" hidden>
+            <svg class="icon"><use href="#i-close"/></svg>
+          </button>
+        </label>
+        <div class="section-label artist-label">исполнители</div>
+        <div class="chips scroll-x" id="artistChips"></div>
+        <div class="chips scroll-x" id="genreChips"></div>
+        <div class="search-head-row">
+          <div class="section-label" id="searchLabel">все треки</div>
+          <button class="btn btn-ghost btn-sm shuffle-btn" type="button" data-action="shuffle-search">перемешать</button>
+        </div>
+        <div class="list" id="searchResults"></div>
+        <div class="empty" id="searchEmpty" hidden>
+          <svg class="icon"><use href="#i-search"/></svg>
+          <p>Ничего не нашлось</p>
+          <span>Попробуйте другой запрос или жанр</span>
+        </div>
+      </section>
+
+      <section class="view" data-view="library" id="viewLibrary">
+        <div class="view-head">
+          <p class="eyebrow">ваше</p>
+          <h1 class="view-title">Библиотека</h1>
+        </div>
+
+        <div class="playlist-shelf">
+          <div class="shelf-head">
+            <span class="section-label">плейлисты</span>
+            <button class="shelf-add" type="button" data-action="create-playlist" aria-label="Создать плейлист">
+              <svg class="icon"><use href="#i-plus"/></svg>
+            </button>
+          </div>
+          <div class="playlist-strip" id="playlistStrip"></div>
+        </div>
+
+        <div class="segmented" role="tablist" aria-label="Разделы библиотеки">
+          <button class="seg is-active" type="button" role="tab" data-action="lib-tab" data-lib="likes">Мне нравится</button>
+          <button class="seg" type="button" role="tab" data-action="lib-tab" data-lib="recent">Недавние</button>
+          <button class="seg" type="button" role="tab" data-action="lib-tab" data-lib="import">Импорт</button>
+          <span class="seg-indicator" id="libIndicator" aria-hidden="true"></span>
+        </div>
+
+        <div class="lib-panel is-active" id="panelLikes">
+          <div class="list" id="likesList"></div>
+          <div class="empty" id="likesEmpty">
+            <svg class="icon"><use href="#i-heart"/></svg>
+            <p>Пока пусто</p>
+            <span>Лайкайте треки в волне — они соберутся здесь</span>
+          </div>
+        </div>
+
+        <div class="lib-panel" id="panelRecent">
+          <div class="list" id="recentList"></div>
+          <div class="empty" id="recentEmpty">
+            <svg class="icon"><use href="#i-wave"/></svg>
+            <p>История пуста</p>
+            <span>Включите волну — последние треки появятся здесь</span>
+          </div>
+        </div>
+
+        <div class="lib-panel" id="panelImport">
+          <div class="import-card">
+            <h2>Добавить музыку</h2>
+            <p class="muted">Свои файлы, прямые ссылки на аудио или JSON-каталог. Всё остаётся в вашем плеере.</p>
+            <button class="btn btn-primary" type="button" data-action="pick-files">
+              <svg class="icon"><use href="#i-upload"/></svg>
+              Выбрать файлы
+            </button>
+            <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" multiple hidden>
+            <p class="hint">MP3, M4A, WAV, OGG. Файлы хранятся в IndexedDB браузера и на сервер не загружаются.</p>
+          </div>
+
+          <div class="import-card jam-card">
+            <h2>Каталог Jamendo</h2>
+            <p class="muted">Тысячи треков под Creative Commons из разных жанров. Нужен бесплатный Client ID — каталог загрузится один раз и сохранится на устройстве.</p>
+            <label class="field jam-field">
+              <span>Jamendo Client ID</span>
+              <input id="jamendoId" type="text" placeholder="Например, 1a2b3c4d5e" autocomplete="off" spellcheck="false">
+            </label>
+            <button class="btn btn-primary" type="button" data-action="connect-jamendo" id="jamendoBtn">Подключить каталог</button>
+            <p class="hint" id="jamendoStatus">Client ID выдаётся бесплатно на devportal.jamendo.com.</p>
+            <p class="hint">Аудио предоставлено <a href="https://www.jamendo.com" target="_blank" rel="noreferrer">Jamendo</a>. Треки распространяются по лицензиям Creative Commons — соблюдайте условия автора.</p>
+          </div>
+
+          <details class="import-block">
+            <summary>Добавить по ссылке</summary>
+            <form id="urlForm" class="stack" novalidate>
+              <div class="field-row">
+                <label class="field"><span>Название</span><input id="urlTitle" name="title" type="text" placeholder="Night Drive" required></label>
+                <label class="field"><span>Артист</span><input id="urlArtist" name="artist" type="text" placeholder="NIGHTFORM"></label>
+              </div>
+              <label class="field"><span>Ссылка на аудио</span><input id="urlUrl" name="url" type="url" placeholder="https://example.com/track.mp3" required></label>
+              <div class="field-row">
+                <label class="field"><span>Жанры</span><input id="urlGenres" name="genres" type="text" placeholder="electronic, ambient"></label>
+                <label class="field"><span>Энергия 0–1</span><input id="urlEnergy" name="energy" type="number" min="0" max="1" step="0.05" placeholder="0.5"></label>
+              </div>
+              <button class="btn" type="submit">Добавить трек</button>
+            </form>
+          </details>
+
+          <details class="import-block">
+            <summary>Импорт JSON-каталога</summary>
+            <p class="muted small">Массив треков: <code>title</code>, <code>artist</code>, <code>url</code>, <code>genres</code>, <code>moods</code>, <code>energy</code>.</p>
+            <textarea id="jsonInput" class="textarea" rows="5" spellcheck="false" placeholder='[{"title":"Night Drive","artist":"NIGHTFORM","url":"https://...","genres":["synthwave"],"energy":0.7}]'></textarea>
+            <button class="btn" type="button" data-action="import-json">Импортировать</button>
+          </details>
+
+          <div class="note">
+            <strong>О внешних каталогах</strong>
+            <p>Прямая выгрузка с Hitmo не подключена: у сервиса нет официального API, а массовое скачивание чужой музыки нарушает авторские права. Плеер принимает ваши файлы, прямые ссылки и JSON — так можно подключить любой легальный источник.</p>
+          </div>
+
+          <p class="import-msg" id="importMsg" role="status"></p>
+        </div>
+      </section>
+
+      <section class="view" data-view="downloads" id="viewDownloads">
+        <div class="view-head">
+          <p class="eyebrow">офлайн</p>
+          <h1 class="view-title">Скачанное</h1>
+          <p class="view-sub" id="downloadsSub">Треки, сохранённые в память приложения</p>
+        </div>
+        <div class="premium-banner" id="downloadsPremium">
+          <div class="premium-banner-text"><strong>UNCUT Premium</strong><span>Hi-Fi и скачивания без лимита</span></div>
+          <button class="btn btn-primary btn-sm" type="button" data-action="open-premium">99 ₽/мес</button>
+        </div>
+        <div class="downloads-summary" id="downloadsSummary" hidden>
+          <div class="downloads-stat"><strong id="downloadsCount">0</strong><span>треков</span></div>
+          <div class="downloads-stat"><strong id="downloadsSize">0 МБ</strong><span>в памяти</span></div>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="clear-downloads">очистить</button>
+        </div>
+        <div class="list" id="downloadsList"></div>
+        <div class="empty" id="downloadsEmpty">
+          <svg class="icon"><use href="#i-download"/></svg>
+          <p>Пока ничего не скачано</p>
+          <span>Нажми «скачать» в плеере или в строке трека — трек останется в памяти приложения</span>
+        </div>
+      </section>
+
+    </main>
+
+    <div class="miniplayer" id="miniplayer">
+      <input class="range mini-seek" type="range" id="seekMini" min="0" max="1000" value="0" step="1" aria-label="Перемотка трека">
+      <div class="mini-body" data-action="open-now" role="button" tabindex="0" aria-label="Открыть плеер">
+        <div class="cover cover-xs" id="miniCover" data-cover="0">
+          <img class="cover-img" id="miniCoverImg" alt="" loading="lazy" decoding="async" hidden>
+          <span class="cover-glyph" id="miniGlyph">U</span>
+        </div>
+        <div class="mini-meta">
+          <div class="mini-title" id="miniTitle">Моя волна</div>
+          <div class="mini-artist" id="miniArtist">—</div>
+        </div>
+        <button class="icon-btn mini-prev" type="button" data-action="prev" aria-label="В начало трека, повторно — предыдущий">
+          <svg class="icon"><use href="#i-prev"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-action="playpause" aria-label="Играть">
+          <svg class="icon icon-play"><use href="#i-play"/></svg>
+          <svg class="icon icon-pause"><use href="#i-pause"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-action="next" aria-label="Следующий трек">
+          <svg class="icon"><use href="#i-next"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="tabbar" aria-label="Разделы">
+      <button class="tab is-active" type="button" data-action="tab" data-tab="wave">
+        <svg class="icon"><use href="#i-wave"/></svg>
+        <span>Волна</span>
+      </button>
+      <button class="tab" type="button" data-action="tab" data-tab="search">
+        <svg class="icon"><use href="#i-search"/></svg>
+        <span>Поиск</span>
+      </button>
+      <button class="tab" type="button" data-action="tab" data-tab="library">
+        <svg class="icon"><use href="#i-disc"/></svg>
+        <span>Библиотека</span>
+      </button>
+      <button class="tab" type="button" data-action="tab" data-tab="downloads">
+        <svg class="icon"><use href="#i-download"/></svg>
+        <span>Скачано</span>
+      </button>
+      <span class="tab-indicator" id="tabIndicator" aria-hidden="true"></span>
+      <button class="tab tab-volume" type="button" data-action="open-volume" aria-label="Громкость">
+        <svg class="icon"><use id="tabVolumeIcon" href="#i-volume"/></svg>
+        <span>Звук</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Сейчас играет -->
+  <div class="sheet" id="nowSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel now-panel" id="nowPanel" role="dialog" aria-modal="true" aria-label="Сейчас играет">
+      <div class="now-backdrop" id="nowBackdrop" aria-hidden="true"></div>
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Свернуть">
+          <svg class="icon"><use href="#i-chevron-down"/></svg>
+        </button>
+        <span class="sheet-title">сейчас играет</span>
+        <button class="icon-btn" type="button" data-action="share" aria-label="Поделиться">
+          <svg class="icon"><use href="#i-share"/></svg>
+        </button>
+      </header>
+
+      <div class="sheet-body now-body">
+        <div class="cover cover-xl" id="nowCover" data-cover="0">
+          <img class="cover-img" id="nowCoverImg" alt="" decoding="async" hidden>
+          <span class="cover-glyph" id="nowGlyph">U</span>
+          <span class="rings" aria-hidden="true"></span>
+        </div>
+
+        <div class="now-meta">
+          <h2 id="nowTitle">—</h2>
+          <button class="now-artist-link artist-link" type="button" id="nowArtist" data-action="open-artist">—</button>
+          <p class="muted small" id="nowAlbum"></p>
+        </div>
+
+        <div class="progress-row">
+          <span class="time" id="nowTime">0:00</span>
+          <input class="range seek" type="range" id="seekNow" min="0" max="1000" value="0" step="1" aria-label="Позиция трека">
+          <span class="time" id="nowDuration">0:00</span>
+        </div>
+
+        <div class="controls controls-now">
+          <button class="ctrl ctrl-sm" type="button" data-action="dislike" aria-label="Не нравится" aria-pressed="false">
+            <svg class="icon"><use href="#i-dislike"/></svg>
+          </button>
+          <button class="ctrl" type="button" data-action="prev" aria-label="Предыдущий трек">
+            <svg class="icon"><use href="#i-prev"/></svg>
+          </button>
+          <button class="ctrl ctrl-main" type="button" data-action="playpause" aria-label="Играть">
+            <svg class="icon icon-play"><use href="#i-play"/></svg>
+            <svg class="icon icon-pause"><use href="#i-pause"/></svg>
+          </button>
+          <button class="ctrl" type="button" data-action="next" aria-label="Следующий трек">
+            <svg class="icon"><use href="#i-next"/></svg>
+          </button>
+          <button class="ctrl ctrl-sm" type="button" data-action="like" aria-label="Нравится" aria-pressed="false">
+            <svg class="icon"><use href="#i-heart"/></svg>
+          </button>
+        </div>
+
+        <div class="now-volume-row">
+          <button class="icon-btn now-volume-mute" type="button" data-action="toggle-mute" aria-label="Выключить звук" aria-pressed="false">
+            <svg class="icon"><use id="nowVolumeIcon" href="#i-volume"/></svg>
+          </button>
+          <input class="range now-volume-range" id="nowVolume" type="range" min="0" max="1000" value="1000" step="1" aria-label="Громкость">
+          <span class="now-volume-value" id="nowVolumeValue">100%</span>
+        </div>
+
+        <div class="sc-main-fallback" id="scWaveFallback" hidden></div>
+
+        <div class="action-row">
+          <button class="action-btn" type="button" data-action="like">
+            <svg class="icon"><use href="#i-heart"/></svg><span>нравится</span>
+          </button>
+          <button class="action-btn" type="button" data-action="dislike">
+            <svg class="icon"><use href="#i-dislike"/></svg><span>не то</span>
+          </button>
+          <button class="action-btn" type="button" data-action="add-to-playlist">
+            <svg class="icon"><use href="#i-plus"/></svg><span>плейлист</span>
+          </button>
+          <button class="action-btn" type="button" data-action="download">
+            <svg class="icon"><use href="#i-download"/></svg><span>скачать</span>
+          </button>
+          <button class="action-btn" type="button" data-action="open-wave-settings">
+            <svg class="icon"><use href="#i-sliders"/></svg><span>волна</span>
+          </button>
+        </div>
+
+        <div class="why-card">
+          <div class="why-head">
+            <svg class="icon"><use href="#i-spark"/></svg>
+            <span>почему этот трек</span>
+          </div>
+          <p id="whyText">Волна подбирает похожие по жанру, настроению и темпу.</p>
+        </div>
+
+        <div class="queue-block">
+          <div class="section-label">далее</div>
+          <div id="queueList" class="queue-list"></div>
+        </div>
+        <button class="btn btn-ghost now-collapse" type="button" data-action="close-sheet">Свернуть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Громкость -->
+  <div class="sheet" id="volumeSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Громкость">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
+          <svg class="icon"><use href="#i-chevron-down"/></svg>
+        </button>
+        <span class="sheet-title">громкость</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+
+      <div class="sheet-body">
+        <button class="volume-now" type="button" data-action="open-now">
+          <div class="cover cover-xs" id="volumeCover" data-cover="0">
+            <img class="cover-img" id="volumeCoverImg" alt="" decoding="async" hidden>
+            <span class="cover-glyph" id="volumeGlyph">U</span>
+          </div>
+          <div class="volume-now-meta">
+            <div class="volume-now-title" id="volumeTitle">Моя волна</div>
+            <div class="volume-now-artist" id="volumeArtist">—</div>
+          </div>
+          <span class="volume-now-arrow">›</span>
+        </button>
+        <div class="volume-sheet-body">
+          <strong class="volume-sheet-value" id="volumeValue">100%</strong>
+          <div class="vol-vertical">
+            <button class="vol-mute" type="button" id="muteBtn" data-action="toggle-mute" aria-label="Выключить звук" aria-pressed="false">
+              <svg class="icon"><use id="muteIcon" href="#i-volume"/></svg>
+            </button>
+            <div class="vol-track" id="volTrack" role="slider" tabindex="0" aria-label="Громкость" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+              <span class="vol-fill" id="volFill"></span>
+              <span class="vol-thumb" id="volThumb"></span>
+            </div>
+          </div>
+          <p class="muted volume-sheet-hint">музыка приложения</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Плейлист -->
+  <div class="sheet" id="playlistSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Плейлист">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
+          <svg class="icon"><use href="#i-chevron-down"/></svg>
+        </button>
+        <span class="sheet-title">плейлист</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+
+      <div class="sheet-body">
+        <div class="playlist-hero">
+          <div class="playlist-hero-art" id="playlistCover" data-cover="0">
+            <img class="cover-img" id="playlistCoverImg" alt="" decoding="async" hidden>
+            <span class="playlist-hero-glyph" id="playlistCoverGlyph">≡</span>
+          </div>
+          <div class="playlist-hero-meta">
+            <h2 class="sheet-h2" id="playlistTitle">—</h2>
+            <p class="muted" id="playlistMeta">0 треков</p>
+          </div>
+        </div>
+
+        <div class="playlist-actions">
+          <button class="btn btn-primary" type="button" data-action="play-playlist">
+            <svg class="icon"><use href="#i-play"/></svg>
+            Играть
+          </button>
+          <button class="btn" type="button" data-action="rename-playlist">Переименовать</button>
+          <button class="btn btn-danger" type="button" id="deletePlaylistBtn" data-action="delete-playlist">Удалить</button>
+        </div>
+
+        <div class="list" id="playlistTracks"></div>
+        <div class="empty" id="playlistEmpty" hidden>
+          <svg class="icon"><use href="#i-queue"/></svg>
+          <p>Пока пусто</p>
+          <span>Добавляйте треки кнопкой «+» в поиске или в плеере</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Добавить в плейлист -->
+  <div class="sheet" id="playlistPickerSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Добавить в плейлист">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+        <span class="sheet-title">в плейлист</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+
+      <div class="sheet-body">
+        <p class="picker-track" id="playlistPickerTrack">—</p>
+        <div class="list picker-list" id="playlistPickerList"></div>
+        <button class="btn btn-primary picker-create" type="button" data-action="create-playlist">
+          <svg class="icon"><use href="#i-plus"/></svg>
+          Новый плейлист
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Название плейлиста -->
+  <div class="sheet" id="playlistNameSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Название плейлиста">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+        <span class="sheet-title" id="playlistNameTitle">новый плейлист</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+
+      <div class="sheet-body">
+        <label class="field">
+          <span>Название</span>
+          <input id="playlistNameInput" type="text" maxlength="40" autocomplete="off" placeholder="Например, Ночная поездка">
+        </label>
+        <button class="btn btn-primary" type="button" id="playlistNameSave" data-action="save-playlist-name">Создать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Артист -->
+  <div class="sheet" id="artistSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Артист">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
+          <svg class="icon"><use href="#i-chevron-down"/></svg>
+        </button>
+        <span class="sheet-title">артист</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+
+      <div class="sheet-body">
+        <div class="playlist-hero artist-hero">
+          <div class="playlist-hero-art artist-hero-art" id="artistCover">
+            <img class="cover-img" id="artistCoverImg" alt="" decoding="async" hidden>
+            <span class="playlist-hero-glyph" id="artistCoverGlyph">A</span>
+          </div>
+          <div class="playlist-hero-meta">
+            <p class="section-label">исполнитель</p>
+            <h2 class="sheet-h2" id="artistName">—</h2>
+            <p class="muted" id="artistMeta">0 треков</p>
+          </div>
+        </div>
+
+        <div class="playlist-actions">
+          <button class="btn btn-primary" type="button" id="playArtistBtn" data-action="play-artist">
+            <svg class="icon"><use href="#i-play"/></svg>
+            Играть
+          </button>
+          <button class="btn" type="button" id="findArtistBtn" data-action="find-artist-tracks">Найти ещё</button>
+        </div>
+
+        <div class="list" id="artistTracks"></div>
+        <div class="empty" id="artistEmpty" hidden>
+          <svg class="icon"><use href="#i-disc"/></svg>
+          <p>Треков пока нет</p>
+          <span>Нажмите «Найти ещё» — поищем в каталоге и SoundCloud</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Настройка волны -->
+  <div class="sheet" id="waveSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Настройка волны">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+        <span class="sheet-title">настройка волны</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+
+      <div class="sheet-body">
+        <h2 class="sheet-h2">Какая волна сегодня?</h2>
+        <p class="muted">Ползунки влияют на следующие треки. Текущий трек не меняется.</p>
+
+        <div class="slider-card">
+          <div class="slider-head"><span>Темп</span><span class="slider-value" id="energyValue">55%</span></div>
+          <input class="range range-lg" type="range" id="energyRange" min="0" max="100" step="1" value="55" aria-label="Энергичность">
+          <div class="slider-scale"><span>спокойнее</span><span>энергичнее</span></div>
+        </div>
+
+        <div class="slider-card">
+          <div class="slider-head"><span>Новизна</span><span class="slider-value" id="noveltyValue">35%</span></div>
+          <input class="range range-lg" type="range" id="noveltyRange" min="0" max="100" step="1" value="35" aria-label="Новизна">
+          <div class="slider-scale"><span>проверенное</span><span>новое</span></div>
+        </div>
+
+        <div class="wave-summary" id="waveSummary">Волна держит средний темп и иногда пробует новое.</div>
+
+        <button class="btn btn-primary" type="button" data-action="rebuild-wave">Пересобрать волну</button>
+        <button class="btn btn-ghost" type="button" data-action="reset-wave-params">Сбросить настройки</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Настройки -->
+  <div class="sheet" id="settingsSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Настройки">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+        <span class="sheet-title">настройки</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+
+      <div class="sheet-body">
+        <h2 class="sheet-h2">Профиль вкуса</h2>
+        <div class="stats-grid">
+          <div><strong id="statLikes">0</strong><span>лайков</span></div>
+          <div><strong id="statDislikes">0</strong><span>дизлайков</span></div>
+          <div><strong id="statPlays">0</strong><span>прослушиваний</span></div>
+        </div>
+
+        <button class="time-card" type="button" data-action="open-stats">
+          <span class="time-card-label">всего прослушано</span>
+          <strong class="time-card-value" id="settingsTotalTime">0 мин</strong>
+          <span class="time-card-arrow">→</span>
+        </button>
+
+        <button class="time-card" type="button" data-action="open-privacy">
+          <span class="time-card-label">приватность профиля</span>
+          <strong class="time-card-value">Настроить</strong>
+          <span class="time-card-arrow">→</span>
+        </button>
+
+        <div class="section-label">тема оформления</div>
+        <div class="theme-grid" id="themeGrid"></div>
+
+        <div class="section-label">любимые жанры</div>
+        <div class="genre-profile" id="genreProfile"></div>
+
+        <div class="section-label">ваши файлы</div>
+        <div class="local-files" id="localFiles"></div>
+
+        <div class="section-label">импортированные ссылки</div>
+        <div class="inline-row">
+          <span class="muted" id="externalCount">0 треков</span>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="clear-external">Очистить</button>
+        </div>
+
+        <button class="btn btn-danger" type="button" data-action="reset-profile" id="resetProfileBtn">Сбросить профиль вкуса</button>
+
+        <div class="about">
+          <strong>UNCUT mini</strong>
+          <p>Плеер с персональной волной для Telegram. Лайки, дизлайки, пропуски и настройки хранятся локально на устройстве.</p>
+          <p>Каталоги: <a href="https://www.jamendo.com" target="_blank" rel="noreferrer">Jamendo</a> (Creative Commons) и <a href="https://archive.org" target="_blank" rel="noreferrer">Internet Archive</a> (CC/public domain). Аудио стримится онлайн.</p>
+          <p class="version">v2.0 · сделано для «Моей волны»</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Профиль -->
+  <div class="sheet" id="profileSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Профиль">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+        <span class="sheet-title">профиль</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+
+      <div class="sheet-body profile-body">
+        <div class="profile-hero">
+          <div class="profile-avatar" id="profileAvatar">
+            <img class="profile-avatar-img" id="profileAvatarImg" alt="" hidden>
+            <span class="profile-avatar-fallback" id="profileAvatarInitials">Г</span>
+          </div>
+          <input class="profile-name-input" id="profileNameInput" type="text" maxlength="40" autocomplete="off" aria-label="Имя в профиле">
+          <h2 class="sheet-h2" id="profileNameTitle">Слушатель</h2>
+          <p class="profile-note" id="profileNote">Твой профиль</p>
+        </div>
+
+        <div class="social-login" id="socialLogin">
+          <button class="social-btn" type="button" data-action="login-telegram">Telegram</button>
+          <button class="social-btn" type="button" data-action="login-other">По ссылке</button>
+        </div>
+        <p class="profile-social-note">В Telegram имя и аватар подтягиваются сами. В APK вставь ссылку на профиль Telegram или другую соцсеть — имя и аватар подтянутся.</p>
+        <label class="profile-avatar-field">
+          <span>Ссылка на профиль соцсети</span>
+          <input id="profileSocialUrl" type="url" placeholder="vk.com/username или t.me/username" autocomplete="off">
+        </label>
+        <button class="btn btn-ghost btn-sm social-import" type="button" data-action="import-social">Взять имя и аватар</button>
+        <label class="profile-avatar-field">
+          <span>Ссылка на аватар напрямую</span>
+          <input id="profileAvatarUrl" type="url" placeholder="https://...jpg" autocomplete="off">
+        </label>
+
+        <button class="premium-card" type="button" data-action="open-premium">
+          <span class="premium-card-icon"><svg class="icon"><use href="#i-star"/></svg></span>
+          <span class="premium-card-text"><strong>UNCUT Premium</strong><small>Hi-Fi · без лимита скачиваний</small></span>
+          <span class="premium-card-price">99 ₽/мес</span>
+        </button>
+
+        <div class="profile-actions" id="profileActions">
+          <button class="btn btn-primary" type="button" data-action="share-profile">Поделиться профилем</button>
+          <button class="btn btn-ghost" type="button" data-action="open-privacy">Приватность</button>
+        </div>
+
+        <div class="profile-section" id="profileGenresSection">
+          <div class="section-label">любимые жанры</div>
+          <div class="profile-chips" id="profileGenres"></div>
+        </div>
+
+        <div class="profile-section" id="profileArtistsSection">
+          <div class="section-label">топ артистов</div>
+          <div class="stats-list" id="profileArtists"></div>
+        </div>
+
+        <div class="profile-stats" id="profileStats">
+          <div id="profileStatTotal"><strong id="profileTotalTime">0 мин</strong><span>прослушано</span></div>
+          <div id="profileStatLikes"><strong id="profileLikesCount">0</strong><span>лайков</span></div>
+        </div>
+
+        <p class="empty-note" id="profileEmpty" hidden>Пока нечем поделиться — поставьте лайки и послушайте волну.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Premium -->
+  <div class="sheet" id="premiumSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel premium-panel" role="dialog" aria-modal="true" aria-label="UNCUT Premium">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button>
+        <span class="sheet-title">premium</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+      <div class="sheet-body">
+        <div class="premium-hero">
+          <span class="premium-crown"><svg class="icon"><use href="#i-star"/></svg></span>
+          <h2 class="sheet-h2">UNCUT Premium</h2>
+          <p class="muted">Hi-Fi звук, скачивания без лимита и новые темы раньше всех.</p>
+        </div>
+        <div class="premium-plans" id="premiumPlans">
+          <button class="premium-plan is-active" type="button" data-action="premium-plan" data-plan="month"><span class="premium-plan-title">1 месяц</span><strong>99 ₽</strong><span class="premium-plan-note">99 ₽/мес</span></button>
+          <button class="premium-plan" type="button" data-action="premium-plan" data-plan="half"><span class="premium-plan-title">6 месяцев</span><strong>750 ₽</strong><span class="premium-plan-note">750 ₽ за 6 мес</span></button>
+          <button class="premium-plan" type="button" data-action="premium-plan" data-plan="year"><span class="premium-plan-title">1 год</span><strong>1150 ₽</strong><span class="premium-plan-note">96 ₽/мес</span></button>
+          <button class="premium-plan" type="button" data-action="premium-plan" data-plan="forever"><span class="premium-plan-title">Навсегда</span><strong>2027 ₽</strong><span class="premium-plan-note">один платёж</span></button>
+        </div>
+        <ul class="premium-features">
+          <li><b>Hi-Fi</b><span>160 kbps вместо 96 kbps</span></li>
+          <li><b>∞</b><span>скачивания без лимита 30 треков</span></li>
+          <li><b>★</b><span>ранний доступ к темам и функциям</span></li>
+        </ul>
+        <p class="premium-status" id="premiumStatus">Бесплатный план · 30 треков</p>
+        <button class="btn btn-primary premium-buy" id="premiumBuy" type="button" data-action="premium-buy">Оформить за 99 ₽</button>
+        <div class="premium-code-row">
+          <input class="premium-code-input" id="premiumCode" type="text" placeholder="Код активации" autocomplete="off" spellcheck="false">
+          <button class="btn btn-ghost btn-sm" type="button" data-action="premium-code">Активировать</button>
+        </div>
+        <button class="btn btn-ghost premium-cancel" id="premiumCancel" type="button" data-action="premium-cancel" hidden>Отменить Premium</button>
+        <p class="premium-note">Оплата пока не подключена. Для теста выбери тариф, введи код <b>UNCUT2027</b> и нажми «Активировать».</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Приватность -->
+  <div class="sheet" id="privacySheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Приватность">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+        <span class="sheet-title">приватность</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+
+      <div class="sheet-body">
+        <h2 class="sheet-h2">Что показывать?</h2>
+        <p class="muted">Настройки действуют на новые ссылки профиля. Ссылка — снимок: изменения не обновляют уже отправленные.</p>
+
+        <div class="privacy-list">
+          <label class="privacy-row">
+            <span>Разрешить ссылку на профиль</span>
+            <span class="switch"><input type="checkbox" data-privacy="enabled"><i></i></span>
+          </label>
+          <label class="privacy-row">
+            <span>Имя</span>
+            <span class="switch"><input type="checkbox" data-privacy="name"><i></i></span>
+          </label>
+          <label class="privacy-row">
+            <span>Любимые жанры</span>
+            <span class="switch"><input type="checkbox" data-privacy="genres"><i></i></span>
+          </label>
+          <label class="privacy-row">
+            <span>Топ артистов</span>
+            <span class="switch"><input type="checkbox" data-privacy="artists"><i></i></span>
+          </label>
+          <label class="privacy-row">
+            <span>Время прослушивания</span>
+            <span class="switch"><input type="checkbox" data-privacy="stats"><i></i></span>
+          </label>
+          <label class="privacy-row">
+            <span>Количество лайков</span>
+            <span class="switch"><input type="checkbox" data-privacy="likes"><i></i></span>
+          </label>
+        </div>
+
+        <div class="note">
+          <strong>Как это работает</strong>
+          <p>Профиль не публикуется сам по себе. Данные попадают в ссылку только после нажатия «Поделиться». Старые ссылки отозвать нельзя — можно создать новые с другими настройками.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Статистика прослушивания -->
+  <div class="sheet" id="statsSheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-action="close-sheet"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Статистика">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+        <span class="sheet-title">статистика</span>
+        <span class="sheet-head-spacer"></span>
+      </header>
+
+      <div class="sheet-body">
+        <div class="stats-hero">
+          <span class="stats-hero-label">всего прослушано</span>
+          <strong id="statsTotal">0 мин</strong>
+          <span class="stats-hero-sub">за всё время в UNCUT</span>
+        </div>
+
+        <label class="search-field stats-search">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input id="statsSearch" type="search" placeholder="Найти артиста" autocomplete="off">
+        </label>
+
+        <div class="section-label">время по артистам</div>
+        <div class="stats-list" id="statsArtists"></div>
+        <p class="empty-note" id="statsEmpty">Пока нет прослушиваний. Включите волну — время начнёт считаться.</p>
+
+        <button class="btn btn-danger" type="button" data-action="reset-stats" id="resetStatsBtn">Сбросить статистику</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <audio id="audio" preload="metadata" playsinline></audio>
+
+  <script src="tracks.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/catalog.js?v=18"></script>
+  <script src="js/hls.light.min.js?v=1"></script>
+  <script src="js/wave.js?v=11"></script>
+  <script src="js/playlists.js?v=1"></script>
+  <script src="js/player.js?v=35"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/importer.js"></script>
+  <script src="js/jamendo.js"></script>
+  <script src="js/audius.js"></script>
+  <script src="js/official.js?v=13"></script>
+  <script src="js/official-player.js?v=12"></script>
+  <script src="js/soundcloud-catalog.js?v=30"></script>
+  <script src="js/premium.js?v=1"></script>
+  <script src="js/downloads.js?v=4"></script>
+  <script src="js/youtube.js?v=2"></script>
+  <script src="js/app.js?v=67"></script>
+</body>
+</html>
