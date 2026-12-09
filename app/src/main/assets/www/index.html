@@ -83,7 +83,7 @@
     })();
   </script>
   <link rel="preconnect" href="https://playback.media-streaming.soundcloud.cloud" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=53">
+  <link rel="stylesheet" href="styles.css?v=55">
   <script>
     // SDK лежит локально: telegram.org может быть недоступен без VPN.
     if (location.hash.indexOf("tgWebApp") !== -1) {
@@ -101,6 +101,9 @@
     <div class="boot-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <p class="boot-tag">разбуди волну</p>
   </div>
+
+  <div class="status-plate" id="statusPlate" aria-hidden="true"></div>
+  <div class="app-aura" id="appAura" aria-hidden="true"></div>
 
   <svg class="sprite" aria-hidden="true" focusable="false">
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.6 4.9c0-.86.94-1.39 1.67-.94l11.1 6.6c.73.44.73 1.5 0 1.94l-11.1 6.6a1.1 1.1 0 0 1-1.67-.95V4.9Z" fill="currentColor"/></symbol>
@@ -1045,6 +1048,25 @@
   <script src="js/youtube.js?v=2"></script>
   <script src="catalog-local.js"></script>
   <script src="js/shared-catalog.js?v=1"></script>
-  <script src="js/app.js?v=70"></script>
+  <script src="js/remote-catalog.js?v=1"></script>
+  <script src="js/ux.js?v=1"></script>
+  <script>
+  (function () {
+    var API = "https://uncutmusic.vercel.app";
+    function fixImg(img) {
+      var src = img.getAttribute("src") || "";
+      if (src.indexOf("/api/") === 0) img.src = API + src;
+    }
+    function scan() {
+      var list = document.querySelectorAll('img[src^="/api/"]');
+      for (var i = 0; i < list.length; i++) fixImg(list[i]);
+    }
+    document.addEventListener("DOMContentLoaded", scan);
+    if (window.MutationObserver) {
+      new MutationObserver(scan).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["src"] });
+    }
+  })();
+  </script>
+  <script src="js/app.js?v=71"></script>
 </body>
 </html>
