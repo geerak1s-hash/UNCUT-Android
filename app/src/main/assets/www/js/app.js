@@ -651,7 +651,7 @@
       U.esc(real) +
       '" data-fallback="' +
       U.esc(fallback) +
-      '" alt="" decoding="async" referrerpolicy="no-referrer">'
+      '" loading="lazy" alt="" decoding="async" referrerpolicy="no-referrer">'
     );
   }
 
@@ -2309,6 +2309,9 @@
       '<div class="track-row-sub">' + U.esc(sub) + "</div>" +
       "</div>" +
       '<div class="track-row-actions">' +
+      '<button class="icon-btn row-wave" type="button" data-action="wave-from-track" data-id="' + U.esc(track.id) + '" aria-label="Волна по треку">' +
+      '<svg class="icon"><use href="#i-wave"/></svg>' +
+      "</button>" +
       '<button class="icon-btn row-download' + (UM.downloads && UM.downloads.has(track.id) ? " is-done" : "") + '" type="button" data-action="download" data-id="' + U.esc(track.id) + '" aria-label="Скачать">' +
       '<svg class="icon"><use href="#i-download"/></svg>' +
       "</button>" +
@@ -3843,6 +3846,22 @@
         UM.toast("Статистика прослушивания сброшена");
       });
     },
+    "wave-from-track": function (btn) {
+      var id = btn && btn.dataset ? btn.dataset.id : "";
+      var track = id ? UM.catalog.get(id) : currentTrack();
+      if (!track) {
+        UM.toast("Нет трека для волны", "error");
+        return;
+      }
+      switchTab("wave");
+      var first = UM.wave.rebuild(track.id);
+      if (first) {
+        state.currentId = first.id;
+        UM.player.load(first, { autoplay: true });
+      }
+      renderAll();
+      UM.toast("Волна по треку: " + track.title);
+    },
     "open-wave-settings": function () {
       openSheet("waveSheet");
     },
@@ -5143,6 +5162,12 @@
       clearTimeout(catalogRenderTimer);
       catalogRenderTimer = setTimeout(function () {
         catalogRenderTimer = null;
+        if (state.tab === "search") {
+          renderSearch();
+          renderMini();
+          if (state.openSheet === "nowSheet") renderSheetData();
+          return;
+        }
         renderAll();
         if (state.openSheet === "playlistSheet") renderPlaylistSheet();
         if (state.openSheet === "playlistPickerSheet") renderPlaylistPicker();

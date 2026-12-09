@@ -521,6 +521,19 @@
       if (p.likes[track.id]) score += 0.25;
       if (p.dislikes[track.id]) score -= 2.2;
 
+      if (this.seed) {
+        var seedTrack = UM.catalog.get(this.seed);
+        if (seedTrack && seedTrack.id !== track.id) {
+          var seedGenres = seedTrack.genres || [];
+          var seedOverlap = 0;
+          (track.genres || []).forEach(function (genre) {
+            if (seedGenres.indexOf(genre) >= 0) seedOverlap++;
+          });
+          score += Math.min(seedOverlap, 2) * 0.35;
+          score += (1 - Math.abs((track.energy || 0.5) - (seedTrack.energy || 0.5))) * 0.22;
+        }
+      }
+
       return score;
     },
 
