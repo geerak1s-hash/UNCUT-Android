@@ -12,8 +12,8 @@ android {
         applicationId "com.uncut.music"
         minSdk 24
         targetSdk 36
-        versionCode 45
-        versionName "2.8.6"
+        versionCode 46
+        versionName "2.8.7"
     }
 
     signingConfigs {
@@ -46,7 +46,10 @@ def offlineTracks = [
     [id: "1129271", file: "1129271.mp3", cover: "https://usercontent.jamendo.com?type=album&id=135310&width=600&trackid=1129271"],
     [id: "1161940", file: "1161940.mp3", cover: "https://usercontent.jamendo.com?type=album&id=139585&width=600&trackid=1161940"],
     [id: "1141572", file: "1141572.mp3", cover: "https://usercontent.jamendo.com?type=album&id=136930&width=600&trackid=1141572"],
-    [id: "1165005", file: "1165005.mp3", cover: "https://usercontent.jamendo.com?type=album&id=140048&width=600&trackid=1165005"]
+    [id: "1165005", file: "1165005.mp3", cover: "https://usercontent.jamendo.com?type=album&id=140048&width=600&trackid=1165005"],
+    [id: "1099703", file: "1099703.mp3", cover: "https://usercontent.jamendo.com?type=album&id=131214&width=600&trackid=1099703"],
+    [id: "1111548", file: "1111548.mp3", cover: "https://usercontent.jamendo.com?type=album&id=132764&width=600&trackid=1111548"],
+    [id: "1093607", file: "1093607.mp3", cover: "https://usercontent.jamendo.com?type=album&id=130347&width=600&trackid=1093607"]
 ]
 
 tasks.register("prepareOfflineAssets") {
