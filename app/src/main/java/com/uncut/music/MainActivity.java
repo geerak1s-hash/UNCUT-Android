@@ -11,8 +11,10 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowManager;
 import android.view.WindowInsets;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -59,9 +61,32 @@ public class MainActivity extends Activity {
             } else if (PlaybackService.ACTION_STOP.equals(action)) {
                 js = "window.UM && UM.bus && UM.bus.emit('media:stop')";
             }
-            if (js != null) webView.evaluateJavascript(js, null);
+            if (js != null) {
+                webView.resumeTimers();
+                webView.evaluateJavascript(js, null);
+            }
         }
     };
+
+    private void applyHighRefresh(Window window) {
+        if (Build.VERSION.SDK_INT < 23) return;
+        try {
+            Display display = window.getWindowManager().getDefaultDisplay();
+            Display.Mode best = display.getMode();
+            for (Display.Mode mode : display.getSupportedModes()) {
+                boolean faster = mode.getRefreshRate() > best.getRefreshRate() + 0.5f;
+                boolean sameButBigger = Math.abs(mode.getRefreshRate() - best.getRefreshRate()) < 0.5f
+                        && mode.getPhysicalWidth() >= best.getPhysicalWidth();
+                if (faster || sameButBigger) best = mode;
+            }
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.preferredDisplayModeId = best.getModeId();
+            attrs.preferredRefreshRate = best.getRefreshRate();
+            window.setAttributes(attrs);
+        } catch (Exception ignored) {
+            /* устройство не отдало режимы */
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -79,6 +104,7 @@ public class MainActivity extends Activity {
         }
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
+        applyHighRefresh(window);
         if (Build.VERSION.SDK_INT >= 29) {
             window.setNavigationBarContrastEnforced(false);
         }

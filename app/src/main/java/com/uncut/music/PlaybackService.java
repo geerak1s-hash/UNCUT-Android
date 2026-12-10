@@ -192,8 +192,14 @@ public class PlaybackService extends Service {
 
         if (ACTION_TOGGLE.equals(action)) {
             playing = !playing;
-            if (!playing) releaseWakeLock();
-            else lastPositionUpdateAt = SystemClock.elapsedRealtime();
+            if (!playing) {
+                abandonFocus();
+                releaseWakeLock();
+            } else {
+                lastPositionUpdateAt = SystemClock.elapsedRealtime();
+                requestFocus();
+                acquireWakeLock();
+            }
             sendAction(ACTION_TOGGLE);
             updateUi();
             return;
@@ -202,6 +208,8 @@ public class PlaybackService extends Service {
         if (ACTION_PLAY.equals(action)) {
             playing = true;
             lastPositionUpdateAt = SystemClock.elapsedRealtime();
+            requestFocus();
+            acquireWakeLock();
             sendAction(ACTION_PLAY);
             updateUi();
             return;
@@ -209,6 +217,7 @@ public class PlaybackService extends Service {
 
         if (ACTION_PAUSE.equals(action)) {
             playing = false;
+            abandonFocus();
             releaseWakeLock();
             sendAction(ACTION_PAUSE);
             updateUi();
@@ -216,11 +225,21 @@ public class PlaybackService extends Service {
         }
 
         if (ACTION_NEXT.equals(action)) {
+            if (playing) {
+                lastPositionUpdateAt = SystemClock.elapsedRealtime();
+                requestFocus();
+                acquireWakeLock();
+            }
             sendAction(ACTION_NEXT);
             return;
         }
 
         if (ACTION_PREV.equals(action)) {
+            if (playing) {
+                lastPositionUpdateAt = SystemClock.elapsedRealtime();
+                requestFocus();
+                acquireWakeLock();
+            }
             sendAction(ACTION_PREV);
             return;
         }
@@ -286,8 +305,10 @@ public class PlaybackService extends Service {
             if (position < 5000L) lastAutoNextAt = 0L;
             if (playing) {
                 if (!foregroundStarted) startForegroundCompat();
+                requestFocus();
                 acquireWakeLock();
             } else {
+                abandonFocus();
                 releaseWakeLock();
                 if (!foregroundStarted) {
                     stopSelf();
@@ -622,6 +643,7 @@ public class PlaybackService extends Service {
     private void stopPlayback() {
         playing = false;
         foregroundStarted = false;
+        abandonFocus();
         if (mediaSession != null) {
             mediaSession.setPlaybackState(new PlaybackState.Builder()
                     .setState(PlaybackState.STATE_STOPPED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f)
