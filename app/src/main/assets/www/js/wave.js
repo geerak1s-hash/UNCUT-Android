@@ -315,6 +315,8 @@
       this.queue = [];
       this.index = 0;
       this.seed = seedId || null;
+      this._collabAnchorId = null;
+      this._collabCache = [];
 
       var seed = seedId ? UM.catalog.get(seedId) : null;
       if (seed) {
@@ -384,6 +386,8 @@
 
       var keep = this.queue.slice(0, this.index + 1);
       this.queue = keep;
+      this._collabAnchorId = null;
+      this._collabCache = [];
       this.balance();
       this.saveQueue();
       UM.bus.emit("wave:changed", { reason: "refresh" });
