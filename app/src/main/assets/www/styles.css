@@ -7125,3 +7125,114 @@ body.is-buffering [data-action="playpause"]::after {
   pointer-events: none;
 }
 @keyframes uncutSpin { to { transform: rotate(360deg); } }
+
+
+/* ============================================================
+   v2.8.10: PREMIUM THEME — LIQUID GLASS
+   ============================================================ */
+html[data-theme="glass"] {
+  color-scheme: dark;
+  --md-primary: #8be9ff;
+  --md-on-primary: #00202b;
+  --md-primary-container: #0b3a4a;
+  --md-on-primary-container: #d9f8ff;
+  --md-surface: #07101f;
+  --md-surface-container-lowest: #040811;
+  --md-surface-container-low: #0a1420;
+  --md-surface-container: #0e1a2a;
+  --md-surface-container-high: #142338;
+  --md-surface-container-highest: #1a2c45;
+  --md-on-surface: #eaf8ff;
+  --md-on-surface-variant: #9db8cc;
+  --md-outline: #4f7384;
+  --md-outline-variant: #23404e;
+  --theme-body-bg: #040811;
+  --theme-app-glow: #0b2a44;
+  --theme-app-bottom: #040811;
+  --theme-title: #eaf8ff;
+  --theme-tag: #8fc7dd;
+  --theme-cover-grad-a: #0e4a5e;
+  --theme-cover-grad-b: #0a3646;
+  --theme-cover-grad-c: #072733;
+  --theme-cover-grad-d: #031017;
+  --theme-mini-bg: rgba(8, 24, 38, .55);
+  --theme-nav-bg: rgba(8, 24, 38, .55);
+  --theme-hero-bg: #0a1d2e;
+  --theme-primary-soft: rgba(139, 233, 255, .16);
+  --theme-primary-soft-2: rgba(139, 233, 255, .09);
+  --theme-primary-hover: #b5f2ff;
+}
+
+@keyframes glassFlow {
+  0% { transform: translate3d(-2%, -1%, 0) scale(1.06) rotate(-1deg); }
+  50% { transform: translate3d(2%, 1%, 0) scale(1.1) rotate(1deg); }
+  100% { transform: translate3d(-1%, 1%, 0) scale(1.05) rotate(-.5deg); }
+}
+
+html[data-theme="glass"] body::before {
+  background:
+    radial-gradient(42% 50% at 12% 16%, rgba(75, 220, 255, .30), transparent 62%),
+    radial-gradient(40% 44% at 88% 20%, rgba(160, 110, 255, .24), transparent 66%),
+    radial-gradient(55% 55% at 50% 108%, rgba(255, 110, 200, .18), transparent 68%),
+    linear-gradient(160deg, #06101e, #040811 60%, #07101c) !important;
+  transform-origin: 50% 50%;
+  animation: glassFlow 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+html[data-theme="glass"] .app {
+  background: transparent !important;
+}
+
+html[data-theme="glass"] .topbar,
+html[data-theme="glass"] .miniplayer,
+html[data-theme="glass"] .tabbar,
+html[data-theme="glass"] .sheet-panel,
+html[data-theme="glass"] .now-panel,
+html[data-theme="glass"] .toast,
+html[data-theme="glass"] .theme-choice,
+html[data-theme="glass"] .premium-card,
+html[data-theme="glass"] .profile-hero,
+html[data-theme="glass"] .downloads-premium,
+html[data-theme="glass"] .search-bar,
+html[data-theme="glass"] .card,
+html[data-theme="glass"] .volume-now {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+  border-color: rgba(255, 255, 255, .16) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 18px 50px rgba(0, 0, 0, .32) !important;
+}
+
+html[data-theme="glass"] .sheet-backdrop {
+  background: rgba(2, 8, 16, .52) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  backdrop-filter: blur(10px) !important;
+}
+
+html[data-theme="glass"] .track-row,
+html[data-theme="glass"] .lib-row,
+html[data-theme="glass"] .search-row,
+html[data-theme="glass"] .playlist-row,
+html[data-theme="glass"] .download-row,
+html[data-theme="glass"] .next-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .025)) !important;
+  border: 1px solid rgba(255, 255, 255, .09) !important;
+  border-radius: 16px;
+}
+
+html[data-theme="glass"] .cover,
+html[data-theme="glass"] .cover-lg,
+html[data-theme="glass"] .cover-xl,
+html[data-theme="glass"] .mini-cover,
+html[data-theme="glass"] .track-cover,
+html[data-theme="glass"] .now-cover {
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .38), 0 0 0 1px rgba(255, 255, 255, .10) !important;
+}
+
+html[data-theme="glass"] .theme-choice.is-locked { opacity: .78; }
+html[data-theme="glass"] .theme-choice.is-locked .theme-choice-copy small { color: var(--md-primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="glass"] body::before { animation: none; }
+}
