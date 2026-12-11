@@ -1679,6 +1679,7 @@
   }
 
   function defaultProfileName() {
+    if (!isTelegramLinked()) return "Слушатель";
     var user = UM.tg.user();
     return (user && (user.first_name || user.username)) || "Слушатель";
   }
@@ -2143,7 +2144,7 @@
       if (!isPublic) el.profileNameInput.value = currentProfileName();
     }
     if (el.profileNote && !isPublic) {
-      var tgUser = UM.tg.user();
+      var tgUser = isTelegramLinked() ? UM.tg.user() : null;
       el.profileNote.textContent = tgUser && tgUser.username ? "@" + tgUser.username : "Твой профиль";
     }
     if (el.socialLogin) el.socialLogin.hidden = isPublic;
