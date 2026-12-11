@@ -339,6 +339,9 @@
         if (track) artistCounts[track.artist] = (artistCounts[track.artist] || 0) + 1;
       });
 
+      var popularCount = UM.catalog.all().filter(isPopularTrack).length;
+      this._strictPopular = popularCount >= 8;
+
       while (this.queue.length < target && guard < 500) {
         guard++;
         var exclude = new Set(
@@ -555,8 +558,12 @@
       });
       if (!base.length) return null;
 
-      // Волна не должна уходить в ноунеймов: сначала пробуем известные треки.
-      if (base.length > 40) {
+      // Волна не должна уходить в ноунеймов: если есть популярные треки,
+      // работаем только по ним и не подмешиваем архивный «нн».
+      if (this._strictPopular) {
+        base = base.filter(isPopularTrack);
+        if (!base.length) return null;
+      } else if (base.length > 40) {
         var popular = base.filter(isPopularTrack);
         if (popular.length >= 8) base = popular;
       }
