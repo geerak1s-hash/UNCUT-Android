@@ -54,6 +54,7 @@
   var PROFILE_AVATAR_KEY = "profileAvatar";
   var PROFILE_TG_NAME_KEY = "profileTgName";
   var PROFILE_TG_AVATAR_KEY = "profileTgAvatar";
+  var PROFILE_TG_LINKED_KEY = "profileTgLinked";
   var PRIVACY_KEY = "profilePrivacyV1";
   var THEME_KEY = "themeV1";
   var THEME_GLOBAL_KEY = "uncut:theme";
@@ -254,7 +255,7 @@
 
     cacheElements();
     loadProfileSettings();
-    autoLinkTelegram();
+    refreshTelegramProfile(false);
     bindEvents();
     bindPlaylistEvents();
     bindPlayerEvents();
@@ -327,20 +328,21 @@
     setInterval(function () {
       if (UM.player.playing()) saveSession();
     }, 4000);
+    setInterval(function () {
+      if (document.visibilityState === "visible") refreshTelegramProfile(true);
+    }, 5 * 60 * 1000);
 
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") {
         saveSession();
         return;
       }
-      refreshTelegramProfile();
-      applyClipboardProfile();
+      refreshTelegramProfile(false);
       refreshCoverImages();
       updateLibIndicator();
     });
     window.addEventListener("focus", function () {
-      refreshTelegramProfile();
-      applyClipboardProfile();
+      refreshTelegramProfile(false);
       refreshCoverImages();
       updateLibIndicator();
     });
@@ -1468,11 +1470,16 @@
     return tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   }
 
-  function refreshTelegramProfile() {
+  function isTelegramLinked() {
+    return UM.store.get(PROFILE_TG_LINKED_KEY, false) === true;
+  }
+
+  function refreshTelegramProfile(forceAvatar) {
+    if (!isTelegramLinked()) return false;
     var user = telegramUser();
     if (!user) return false;
     var name = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
-    var photo = user.photo_url ? String(user.photo_url) : "";
+    var photo = telegramAvatarUrl();
     var storedName = String(UM.store.get(PROFILE_NAME_KEY, "") || "").trim();
     var storedAvatar = String(UM.store.get(PROFILE_AVATAR_KEY, "") || "").trim();
     var autoName = String(UM.store.get(PROFILE_TG_NAME_KEY, "") || "").trim();
@@ -1484,7 +1491,7 @@
       UM.store.set(PROFILE_TG_NAME_KEY, name);
       changed = true;
     }
-    if (photo && (!storedAvatar || storedAvatar === autoAvatar) && photo !== storedAvatar) {
+    if (photo && (forceAvatar === true || !storedAvatar || storedAvatar === autoAvatar) && photo !== storedAvatar) {
       UM.store.set(PROFILE_AVATAR_KEY, photo);
       UM.store.set(PROFILE_TG_AVATAR_KEY, photo);
       changed = true;
@@ -1495,11 +1502,41 @@
       if (state.openSheet === "profileSheet") renderProfile(null);
       UM.toast("Профиль Telegram обновлён");
     }
+
+    // Даже если ссылка на аватар не изменилась, Telegram мог обновить картинку.
+    var bust = telegramAvatarUrl(true);
+    if (bust) {
+      if (el.profileBtnAvatar) setAvatarImage(el.profileBtnAvatar, el.profileBtnInitials, bust, currentProfileName());
+      if (state.openSheet === "profileSheet" && !sharedProfile && el.profileAvatarImg) {
+        setAvatarImage(el.profileAvatarImg, el.profileAvatarInitials, bust, currentProfileName());
+      }
+    }
     return changed;
   }
 
-  function autoLinkTelegram() {
-    refreshTelegramProfile();
+  function linkTelegramProfile() {
+    var user = telegramUser();
+    if (!user) {
+      UM.toast("Открой UNCUT через Telegram и нажми кнопку ещё раз", "error");
+      return false;
+    }
+    var name = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
+    var photo = telegramAvatarUrl();
+    if (name) {
+      UM.store.set(PROFILE_NAME_KEY, name);
+      UM.store.set(PROFILE_TG_NAME_KEY, name);
+    }
+    if (photo) {
+      UM.store.set(PROFILE_AVATAR_KEY, photo);
+      UM.store.set(PROFILE_TG_AVATAR_KEY, photo);
+    }
+    UM.store.set(PROFILE_TG_LINKED_KEY, true);
+    avatarCache.failed = false;
+    if (el.profileNameInput) el.profileNameInput.value = currentProfileName();
+    renderProfileButton();
+    if (state.openSheet === "profileSheet") renderProfile(null);
+    UM.toast("Telegram подключён");
+    return true;
   }
 
   var bootStartedAt = Date.now();
@@ -1531,14 +1568,20 @@
     }, wait);
   }
 
-  function telegramAvatarUrl() {
+  function telegramAvatarUrl(bust) {
     var user = UM.tg.user();
-    if (user && user.username) {
-      return "https://t.me/i/userpic/320/" + encodeURIComponent(user.username) + ".jpg";
+    var url = "";
+    if (user && user.photo_url) {
+      url = String(user.photo_url);
+    } else if (user && user.username) {
+      url = "https://t.me/i/userpic/320/" + encodeURIComponent(user.username) + ".jpg";
+    } else {
+      url = avatarCache.url || "";
     }
-    var direct = user && user.photo_url ? String(user.photo_url) : "";
-    if (/^https:\/\//i.test(direct)) return direct;
-    return avatarCache.url || "";
+    if (url && bust && /^https?:\/\//i.test(url)) {
+      url += (url.indexOf("?") >= 0 ? "&" : "?") + "v=" + Date.now();
+    }
+    return url;
   }
 
   function loadTelegramAvatar() {
@@ -2082,13 +2125,8 @@
       el.profileNote.textContent = tgUser && tgUser.username ? "@" + tgUser.username : "Твой профиль";
     }
     if (el.socialLogin) el.socialLogin.hidden = isPublic;
-    if (el.profileAvatarField) el.profileAvatarField.hidden = isPublic;
-    if (el.profileSocialUrl) {
-      var socialField = el.profileSocialUrl.closest(".profile-avatar-field");
-      if (socialField) socialField.hidden = isPublic;
-    }
-    if (el.socialImport) el.socialImport.hidden = isPublic;
-    if (!isPublic && el.profileAvatarUrl) el.profileAvatarUrl.value = currentAvatarUrl();
+    var tgLinkBtn = document.querySelector('[data-action="login-telegram"]');
+    if (tgLinkBtn) tgLinkBtn.textContent = isTelegramLinked() ? "Обновить из Telegram" : "Подключить из Telegram";
     if (el.profileNameTitle) {
       el.profileNameTitle.hidden = !isPublic;
       el.profileNameTitle.textContent = name;
@@ -2861,6 +2899,11 @@
     }
 
     UM.wave.startFrom(id);
+    if (track.source === "soundcloud" && UM.soundcloud && UM.soundcloud.search) {
+      UM.soundcloud.search(track.artist, 14).then(function (added) {
+        if (added && state.currentId === id) UM.wave.refreshUpcoming();
+      }).catch(function () {});
+    }
     state.currentId = id;
     UM.player.load(track, { autoplay: autoplay === true, position: 0 });
     UM.tg.haptic("light");
@@ -3810,27 +3853,7 @@
       renderPremium();
     },
     "login-telegram": function () {
-      var tg = UM.tg.app();
-      var user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
-      if (!user) {
-        if (window.UncutAndroid && window.UncutAndroid.openTelegram) {
-          window.UncutAndroid.openTelegram();
-          UM.toast("Открой бота, скопируй профиль и вернись в UNCUT");
-        } else {
-          location.href = "https://t.me/uncutMuss_bot?start=profile";
-          UM.toast("Открываю Telegram — подключи профиль там");
-        }
-        return;
-      }
-      var name = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
-      if (name) {
-        UM.store.set(PROFILE_NAME_KEY, name);
-        if (el.profileNameInput) el.profileNameInput.value = name;
-      }
-      if (user.photo_url) UM.store.set(PROFILE_AVATAR_KEY, user.photo_url);
-      renderProfile(null);
-      renderProfileButton();
-      UM.toast("Вошёл через Telegram");
+      linkTelegramProfile();
     },
     "login-other": function () {
       if (el.profileSocialUrl) el.profileSocialUrl.focus();
