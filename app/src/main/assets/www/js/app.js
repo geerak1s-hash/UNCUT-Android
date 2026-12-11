@@ -1591,10 +1591,11 @@
     if (!isTelegramLinked()) return "";
     var user = UM.tg.user();
     var url = "";
-    if (user && user.photo_url) {
-      url = String(user.photo_url);
-    } else if (user && user.username) {
+    if (user && user.username) {
+      // Ник в TG не меняется, а картинка по этому URL всегда актуальная.
       url = "https://t.me/i/userpic/320/" + encodeURIComponent(user.username) + ".jpg";
+    } else if (user && user.photo_url) {
+      url = String(user.photo_url);
     } else {
       url = avatarCache.url || "";
     }
