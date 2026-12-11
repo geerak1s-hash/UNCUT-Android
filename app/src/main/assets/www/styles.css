@@ -7080,3 +7080,48 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   body::after { display: none; }
 }
+
+
+/* ============================================================
+   v2.8.9: мягкое переключение трека и индикатор буферизации
+   ============================================================ */
+@keyframes trackSwitchSmooth {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(.975); filter: blur(2px); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; filter: blur(0); }
+}
+.wave-stage.track-switch .cover-lg,
+.wave-stage.track-switch .wave-meta,
+.now-body.track-switch .cover-xl,
+.now-body.track-switch .now-meta,
+.mini-body.track-switch .cover-xs,
+.mini-body.track-switch .mini-meta {
+  animation: trackSwitchSmooth .46s cubic-bezier(.22, 1, .36, 1) both;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave-stage.track-switch .cover-lg,
+  .wave-stage.track-switch .wave-meta,
+  .now-body.track-switch .cover-xl,
+  .now-body.track-switch .now-meta,
+  .mini-body.track-switch .cover-xs,
+  .mini-body.track-switch .mini-meta { animation: none !important; }
+}
+
+[data-action="playpause"] { position: relative; }
+body.is-buffering [data-action="playpause"] svg { opacity: .18; }
+body.is-buffering [data-action="playpause"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid rgba(255, 255, 255, .24);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: uncutSpin .75s linear infinite;
+  pointer-events: none;
+}
+@keyframes uncutSpin { to { transform: rotate(360deg); } }
