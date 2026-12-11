@@ -52,6 +52,13 @@
       String(raw.id || "").trim() ||
       (src === "demo" ? "demo-" + U.hash(url) : "trk-" + U.hash(url + "|" + title + "|" + artist));
 
+    if (src === "soundcloud") {
+      var lowTitle = title.toLowerCase().replace(/ё/g, "е");
+      var isSeventeen = lowTitle === "17" || /^(17|семнадцать)\s+ножевых\b/.test(lowTitle);
+      var isAlt = /(remix|cover|live|slowed|speed|instrumental|demo|mashup|edit|hardtekk|nightcore|mylancore)/i.test(lowTitle);
+      if (isSeventeen && !isAlt && id !== "sc-2329254749") return null;
+    }
+
     var cover = parseInt(raw.cover, 10);
     if (!isFinite(cover)) cover = parseInt(U.hash(id + title), 36) || 0;
 
