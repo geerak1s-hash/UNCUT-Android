@@ -54,7 +54,7 @@
 
     if (src === "soundcloud") {
       var lowTitle = title.toLowerCase().replace(/ё/g, "е");
-      var isSeventeen = lowTitle === "17" || /^(17|семнадцать)\s+ножевых\b/.test(lowTitle);
+      var isSeventeen = lowTitle === "17" || /^(17|семнадцать)\s+ножевых(?:\s|$)/.test(lowTitle);
       var isAlt = /(remix|cover|live|slowed|speed|instrumental|demo|mashup|edit|hardtekk|nightcore|mylancore)/i.test(lowTitle);
       if (isSeventeen && !isAlt && id !== "sc-2329254749") return null;
     }
