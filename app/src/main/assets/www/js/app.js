@@ -71,7 +71,8 @@
     { id: "violet", name: "Фиалка", desc: "ночной фиолет", colors: ["#0d0916", "#c4a7ff", "#eadcff"], meta: "#0d0916" },
     { id: "forest", name: "Лес", desc: "мох и хвоя", colors: ["#08100a", "#9fd68a", "#d8f5cc"], meta: "#08100a" },
     { id: "gold", name: "Золото", desc: "чёрное золото", colors: ["#0c0a05", "#f2c94c", "#fff0b8"], meta: "#0c0a05" },
-    { id: "rose", name: "Роза", desc: "пудровый закат", colors: ["#12080b", "#ff9db5", "#ffd9e1"], meta: "#12080b" }
+    { id: "rose", name: "Роза", desc: "пудровый закат", colors: ["#12080b", "#ff9db5", "#ffd9e1"], meta: "#12080b" },
+    { id: "glass", name: "Жидкое стекло", desc: "liquid glass", colors: ["#08111f", "#8be9ff", "#e8f7ff"], meta: "#08111f", premium: true }
   ];
   var privacy = {
     enabled: true,
@@ -237,11 +238,11 @@
 
     var tgId = UM.tg.userId();
     UM.store.setNamespace(tgId ? "tg-" + tgId : "guest");
+    if (UM.premium) UM.premium.init();
     loadTheme();
 
     UM.catalog.init();
     if (UM.downloads) UM.downloads.init();
-    if (UM.premium) UM.premium.init();
     if (UM.playlists) UM.playlists.init();
     UM.player.init();
     if (UM.trackVisual) {
@@ -1300,6 +1301,7 @@
 
   function applyTheme(id, silent) {
     var theme = themeById(id);
+    if (theme.premium && !(UM.premium && UM.premium.active())) theme = themeById("vinyl");
     document.documentElement.setAttribute("data-theme", theme.id);
     document.documentElement.style.colorScheme = theme.id === "light" ? "light" : "dark";
     // Тяжёлые BMP-текстуры (6,75 МБ каждая) грузили память и роняли WebView.
@@ -1376,9 +1378,12 @@
     var current = document.documentElement.getAttribute("data-theme") || "vinyl";
     el.themeGrid.innerHTML = THEMES.map(function (theme) {
       var active = theme.id === current;
+      var locked = theme.premium && !(UM.premium && UM.premium.active());
+      var desc = theme.desc + (theme.premium ? (locked ? " · premium" : " · premium ✓") : "");
       return (
         '<button class="theme-choice' +
         (active ? " is-active" : "") +
+        (locked ? " is-locked" : "") +
         '" type="button" data-action="theme" data-theme="' +
         theme.id +
         '" aria-pressed="' +
@@ -1394,7 +1399,7 @@
         '<span class="theme-choice-copy"><strong>' +
         U.esc(theme.name) +
         "</strong><small>" +
-        U.esc(theme.desc) +
+        U.esc(desc) +
         "</small></span>" +
         "</button>"
       );
@@ -3965,6 +3970,12 @@
     },
     theme: function (btn) {
       var theme = themeById(btn.dataset.theme);
+      if (theme.premium && !(UM.premium && UM.premium.active())) {
+        UM.toast("Тема «" + theme.name + "» доступна в Premium", "error");
+        openSheet("premiumSheet");
+        renderPremium();
+        return;
+      }
       applyTheme(theme.id);
       renderThemeChoices();
       UM.tg.haptic("light");
@@ -4843,7 +4854,14 @@
   }
 
   function bindPremiumEvents() {
-    UM.bus.on("premium:changed", function () { renderPremium(); });
+    UM.bus.on("premium:changed", function () {
+      renderPremium();
+      if (!UM.premium.active() && document.documentElement.getAttribute("data-theme") === "glass") {
+        applyTheme("vinyl");
+        UM.toast("Тема «Жидкое стекло» доступна в Premium");
+      }
+      renderThemeChoices();
+    });
     UM.bus.on("premium:pay", function () { UM.toast("Платёжка подключается. Пока — код активации"); });
   }
 
