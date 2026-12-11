@@ -516,12 +516,28 @@
       if (this.seed) anchor = UM.catalog.get(this.seed);
       if (!anchor && this.currentTrack) anchor = this.currentTrack();
       if (!anchor && this.history.length) anchor = UM.catalog.get(this.history[0]);
+
+      if (anchor && this._collabAnchorId !== anchor.id) {
+        this._collabAnchorId = anchor.id;
+        this._collabCache = collaboratorsFromTitle(anchor.title, anchor.artist);
+        var anchorArtist = artistKey(anchor.artist);
+        var all = UM.catalog.all();
+        for (var i = 0; i < all.length; i++) {
+          var item = all[i];
+          if (!item || artistKey(item.artist) !== anchorArtist) continue;
+          collaboratorsFromTitle(item.title, item.artist).forEach(function (key) {
+            if (W._collabCache.indexOf(key) < 0) W._collabCache.push(key);
+          });
+          if (W._collabCache.length >= 24) break;
+        }
+      }
+
       var stage = position <= 5 ? "close" : position <= 11 ? "bridge" : "wide";
       return {
         stage: stage,
         position: position,
         anchor: anchor,
-        collabs: anchor ? collaboratorsFromTitle(anchor.title, anchor.artist) : []
+        collabs: this._collabCache || []
       };
     },
 
