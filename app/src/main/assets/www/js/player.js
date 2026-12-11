@@ -20,9 +20,6 @@
     _switchToken: 0,
     scLoading: false,
     _audioTimer: null,
-    _preloadTimer: null,
-    _preloadEl: null,
-    _preloadUrl: "",
     sc: {
       active: false,
       frame: null,
@@ -50,7 +47,7 @@
       var audio = document.getElementById("audio");
       if (!audio) return;
       this.el = audio;
-      audio.preload = "auto";
+      audio.preload = "metadata";
       var setBuffering = function (on) {
         try { document.body.classList.toggle("is-buffering", !!on); } catch (err) {}
       };
@@ -912,7 +909,6 @@
         UM.bus.emit("player:time", { time: this.time(), duration: this.duration() });
         var shouldPlayCached = options.autoplay === true || (options.keepPlaying && !this.el.paused);
         if (shouldPlayCached) this.play();
-        this.schedulePreload();
         return;
       }
 
@@ -957,48 +953,6 @@
 
       var shouldPlay = options.autoplay === true || (options.keepPlaying && wasPlaying);
       if (shouldPlay) this.play();
-      this.schedulePreload();
-    },
-
-    schedulePreload: function () {
-      var self = this;
-      clearTimeout(this._preloadTimer);
-      this._preloadTimer = setTimeout(function () {
-        self._preloadTimer = null;
-        self.preloadNext();
-      }, 1600);
-    },
-
-    preloadNext: function () {
-      if (!UM.wave || !UM.wave.upcoming || !UM.catalog) return;
-      var item = UM.wave.upcoming(1)[0];
-      if (!item) return;
-      var track = UM.catalog.get(item.id);
-      if (!track) return;
-      if (track.source === "soundcloud" || track.playback === "soundcloud") return;
-      var url = track.url;
-      if (UM.downloads && UM.downloads.urlFor) {
-        var cached = UM.downloads.urlFor(track.id);
-        if (cached) url = cached;
-      }
-      if (!url || url === this._preloadUrl) return;
-      this._preloadUrl = url;
-      var el = this._preloadEl;
-      if (!el) {
-        el = document.createElement("audio");
-        el.preload = "auto";
-        el.muted = true;
-        el.setAttribute("playsinline", "");
-        el.style.cssText = "position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;";
-        document.body.appendChild(el);
-        this._preloadEl = el;
-      }
-      try {
-        el.src = url;
-        el.load();
-      } catch (err) {
-        /* noop */
-      }
     },
 
     /* ---------- управление ---------- */
@@ -1157,7 +1111,6 @@
           }
         });
       }
-      this.schedulePreload();
     },
 
     pause: function () {
