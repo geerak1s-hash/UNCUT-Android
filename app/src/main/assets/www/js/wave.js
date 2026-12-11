@@ -86,8 +86,114 @@
     return out;
   }
 
+  function normKey(value) {
+    return String(value || "")
+      .toLowerCase()
+      .replace(/ё/g, "е")
+      .replace(/[^a-zа-я0-9]+/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
   function isJunkTrack(track) {
+    if (!track) return true;
+    var title = String(track.title || "").toLowerCase();
+    var artist = String(track.artist || "").toLowerCase();
+    if (!title || !artist) return true;
+    if (/^(нн|nn|no ?name|noname)\b/i.test(title)) return true;
+    if (/^(нн|nn|no ?name|noname|unknown|неизвестный|various artists|va)$/i.test(artist)) return true;
+    if (artist.indexOf("conet project") >= 0 || /^tcp\b/.test(title) || String(track.id || "").indexOf("ird059") >= 0) return true;
+    if (Number(track.duration) > 0 && Number(track.duration) < 45) return true;
     return false;
+  }
+
+  function popularityOf(track) {
+    if (!track) return 0;
+    var plays = Number(track.playbackCount) || 0;
+    var pop = plays > 0 ? Math.min(1, Math.log(plays + 1) / Math.log(10000000)) : 0;
+    if (track.officialProfile || track.verified) pop = Math.max(pop, 0.58);
+    if (track.isrc) pop = Math.max(pop, 0.5);
+    if (track.source === "offline" || track.source === "jamendo") pop = Math.max(pop, 0.5);
+    if (track.source === "audius" || track.source === "external" || track.source === "local") pop = Math.max(pop, 0.4);
+    if (track.source === "soundcloud" && plays < 25000 && !track.verified && !track.isrc) pop = Math.min(pop, 0.34);
+    return U.clamp(pop, 0, 1);
+  }
+
+  function isPopularTrack(track) {
+    if (!track) return false;
+    var plays = Number(track.playbackCount) || 0;
+    if (plays >= 25000) return true;
+    if (track.officialProfile || track.verified || track.isrc) return true;
+    return (
+      track.source === "offline" ||
+      track.source === "jamendo" ||
+      track.source === "audius" ||
+      track.source === "external" ||
+      track.source === "local"
+    );
+  }
+
+  function artistKey(value) {
+    return normKey(value);
+  }
+
+  function collaboratorsFromTitle(title, artist) {
+    var text = String(title || "");
+    var own = artistKey(artist);
+    var names = [];
+    function push(raw) {
+      String(raw || "")
+        .split(/[,&+/×]|\bfeat\.?\b|\bft\.?\b|при уч\.?/i)
+        .forEach(function (part) {
+          var key = artistKey(part);
+          if (key && key.length >= 3 && key !== own && names.indexOf(key) < 0) names.push(key);
+        });
+    }
+    (text.match(/\(([^)]+)\)/g) || []).forEach(function (group) {
+      push(group.replace(/[()]/g, ""));
+    });
+    var feat = text.match(/\b(?:feat\.?|ft\.?|при уч\.?)\s+([^()]+)/i);
+    if (feat) push(feat[1]);
+    return names;
+  }
+
+  function textHasName(text, key) {
+    if (!text || !key) return false;
+    var norm = " " + normKey(text) + " ";
+    return norm.indexOf(" " + key + " ") >= 0;
+  }
+
+  function trackSimilarity(track, anchor, context) {
+    if (!track || !anchor || track.id === anchor.id) return 0;
+    var score = 0;
+    var a = artistKey(track.artist);
+    var b = artistKey(anchor.artist);
+    if (a && b) {
+      if (a === b) score += 1.2;
+      else if (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) score += 0.7;
+    }
+    var anchorGenres = (anchor.genres || []).filter(function (g) {
+      return g && g !== "soundcloud" && g !== "archive";
+    });
+    var genreHits = 0;
+    (track.genres || []).forEach(function (genre) {
+      if (genre && genre !== "soundcloud" && genre !== "archive" && anchorGenres.indexOf(genre) >= 0) genreHits++;
+    });
+    score += Math.min(genreHits, 2) * 0.32;
+    var moodHits = 0;
+    (track.moods || []).forEach(function (mood) {
+      if (mood && (anchor.moods || []).indexOf(mood) >= 0) moodHits++;
+    });
+    score += Math.min(moodHits, 2) * 0.12;
+    score += (1 - Math.abs((Number(track.energy) || 0.5) - (Number(anchor.energy) || 0.5))) * 0.25;
+    var collabs = (context && context.collabs) || [];
+    for (var i = 0; i < collabs.length; i++) {
+      if (textHasName(track.artist, collabs[i]) || textHasName(track.title, collabs[i])) {
+        score += 0.5;
+        break;
+      }
+    }
+    return score;
   }
 
   var W = (UM.wave = {
@@ -238,9 +344,10 @@
             return item.id;
           })
         );
-        var track = this.pick(exclude, artistCounts);
+        var context = this.journeyContext(this.queue.length);
+        var track = this.pick(exclude, artistCounts, context);
         if (!track) break;
-        this.queue.push({ id: track.id, reason: this.reasonFor(track) });
+        this.queue.push({ id: track.id, reason: this.reasonFor(track, context) });
         artistCounts[track.artist] = (artistCounts[track.artist] || 0) + 1;
       }
     },
@@ -404,7 +511,22 @@
 
     /* ---------- подбор ---------- */
 
-    pick: function (exclude, artistCounts) {
+    journeyContext: function (position) {
+      var anchor = null;
+      if (this.seed) anchor = UM.catalog.get(this.seed);
+      if (!anchor && this.currentTrack) anchor = this.currentTrack();
+      if (!anchor && this.history.length) anchor = UM.catalog.get(this.history[0]);
+      var stage = position <= 5 ? "close" : position <= 11 ? "bridge" : "wide";
+      return {
+        stage: stage,
+        position: position,
+        anchor: anchor,
+        collabs: anchor ? collaboratorsFromTitle(anchor.title, anchor.artist) : []
+      };
+    },
+
+    pick: function (exclude, artistCounts, context) {
+      context = context || {};
       var all = UM.catalog.all();
       if (!all.length) return null;
 
@@ -413,27 +535,54 @@
       });
       if (!base.length) return null;
 
+      // Волна не должна уходить в ноунеймов: сначала пробуем известные треки.
+      if (base.length > 40) {
+        var popular = base.filter(isPopularTrack);
+        if (popular.length >= 24) base = popular;
+      }
+
+      var anchor = context.anchor;
+      if (anchor && context.stage === "close") {
+        var closePool = base.filter(function (track) {
+          return track.id !== anchor.id && trackSimilarity(track, anchor, context) >= 0.6;
+        });
+        if (closePool.length >= 4) base = closePool;
+      } else if (anchor && context.stage === "bridge") {
+        var anchorArtist = artistKey(anchor.artist);
+        var bridgePool = base.filter(function (track) {
+          return (
+            track.id !== anchor.id &&
+            artistKey(track.artist) !== anchorArtist &&
+            trackSimilarity(track, anchor, context) >= 0.4
+          );
+        });
+        if (bridgePool.length >= 8) base = bridgePool;
+      }
+
       // На больших каталогах не сортируем десятки тысяч треков на каждый
       // слот волны: берём случайную выборку, этого достаточно для подбора.
       if (base.length > 1200) base = sampleTracks(base, 1200);
 
       if (artistCounts) {
+        var artistLimit = context.stage === "close" ? 5 : 2;
         var diverse = base.filter(function (track) {
-          return (artistCounts[track.artist] || 0) < 2;
+          return (artistCounts[track.artist] || 0) < artistLimit;
         });
         if (diverse.length >= 4) base = diverse;
       }
 
-      // Не ставим подряд треки одного артиста, если есть из чего выбрать.
-      var lastArtists = {};
-      this.history.slice(0, 3).forEach(function (id) {
-        var track = UM.catalog.get(id);
-        if (track) lastArtists[track.artist] = true;
-      });
-      var freshArtists = base.filter(function (track) {
-        return !lastArtists[track.artist];
-      });
-      if (freshArtists.length >= 8) base = freshArtists;
+      if (context.stage !== "close") {
+        // Не ставим подряд треки одного артиста, если есть из чего выбрать.
+        var lastArtists = {};
+        this.history.slice(0, 3).forEach(function (id) {
+          var track = UM.catalog.get(id);
+          if (track) lastArtists[track.artist] = true;
+        });
+        var freshArtists = base.filter(function (track) {
+          return !lastArtists[track.artist];
+        });
+        if (freshArtists.length >= 8) base = freshArtists;
+      }
 
       var windowSize = Math.min(this.history.length, Math.max(2, Math.round(all.length * 0.3)));
       var recent = new Set(this.history.slice(0, windowSize));
@@ -451,7 +600,7 @@
 
       var scored = pool
         .map(function (track) {
-          return { track: track, score: W.score(track) };
+          return { track: track, score: W.score(track, context) };
         })
         .sort(function (a, b) {
           return b.score - a.score;
@@ -475,8 +624,9 @@
       return top[top.length - 1].track;
     },
 
-    score: function (track) {
+    score: function (track, context) {
       var p = this.profile;
+      var popularity = popularityOf(track);
       var artistAff = Math.tanh((p.artists[track.artist] || 0) * 1.2);
       var genreAff = average(
         track.genres.map(function (genre) {
@@ -494,6 +644,7 @@
       var novelty = p.novelty * (1 - Math.min(plays / 3, 1));
       var familiar = (1 - p.novelty) * Math.min(plays / 2, 1);
       var jitter = (Math.random() * 2 - 1) * (0.1 + p.novelty * 0.22);
+      if (context && context.stage === "close") jitter *= 0.45;
 
       var score =
         0.55 +
@@ -503,6 +654,7 @@
         energyFit * 0.55 +
         novelty * 0.85 +
         familiar * 0.15 +
+        popularity * 0.6 +
         jitter;
 
       var sameArtist = 0;
@@ -510,13 +662,13 @@
         var queued = UM.catalog.get(item.id);
         if (queued && queued.artist === track.artist) sameArtist++;
       });
-      score -= sameArtist * 0.22;
+      score -= sameArtist * (context && context.stage === "close" ? 0.04 : 0.22);
 
       var recentArtist = this.history.slice(0, 6).some(function (id) {
         var played = UM.catalog.get(id);
         return played && played.artist === track.artist;
       });
-      if (recentArtist) score -= 0.4;
+      if (recentArtist && (!context || context.stage !== "close")) score -= 0.4;
 
       if (p.likes[track.id]) score += 0.25;
       if (p.dislikes[track.id]) score -= 2.2;
@@ -531,13 +683,32 @@
           });
           score += Math.min(seedOverlap, 2) * 0.35;
           score += (1 - Math.abs((track.energy || 0.5) - (seedTrack.energy || 0.5))) * 0.22;
+          if (context && context.stage === "close" && artistKey(track.artist) === artistKey(seedTrack.artist)) score += 0.45;
         }
+      }
+
+      if (context && context.anchor) {
+        var similarity = trackSimilarity(track, context.anchor, context);
+        if (context.stage === "close") score += similarity * 1.0;
+        else if (context.stage === "bridge") score += similarity * 0.55;
       }
 
       return score;
     },
 
-    reasonFor: function (track) {
+    reasonFor: function (track, context) {
+      if (context && context.anchor) {
+        var aKey = artistKey(track.artist);
+        var bKey = artistKey(context.anchor.artist);
+        if (context.stage === "close" && aKey && bKey && (aKey === bKey || aKey.indexOf(bKey) >= 0 || bKey.indexOf(aKey) >= 0)) {
+          return "Похоже на " + context.anchor.artist;
+        }
+        for (var ci = 0; ci < (context.collabs || []).length; ci++) {
+          if (textHasName(track.artist, context.collabs[ci]) || textHasName(track.title, context.collabs[ci])) {
+            return "Рядом с " + context.anchor.artist;
+          }
+        }
+      }
       var p = this.profile;
       if (p.likes[track.id]) return "Трек из ваших лайков";
 
