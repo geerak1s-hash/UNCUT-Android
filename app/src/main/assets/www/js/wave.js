@@ -558,7 +558,7 @@
       // Волна не должна уходить в ноунеймов: сначала пробуем известные треки.
       if (base.length > 40) {
         var popular = base.filter(isPopularTrack);
-        if (popular.length >= 24) base = popular;
+        if (popular.length >= 8) base = popular;
       }
 
       var anchor = context.anchor;
