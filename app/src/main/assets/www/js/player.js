@@ -1079,7 +1079,17 @@
       }
 
       if (!this.el || !this.track) return;
+      var self = this;
       var promise = this.el.play();
+      // Страховка от «застрявшей» громкости: если fade не сработал,
+      // трек играет, но его не слышно. Возвращаем слышимый уровень.
+      setTimeout(function () {
+        if (!self.track || !self.playing()) return;
+        if (self.outputLevel <= 0.001 && self.baseVolume() > 0) {
+          self._fadeInPending = false;
+          self.setOutput(self.baseVolume());
+        }
+      }, 420);
       if (promise && promise.catch) {
         promise.catch(function (err) {
           if (err && err.name === "NotAllowedError") {
