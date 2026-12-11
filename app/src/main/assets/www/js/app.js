@@ -255,6 +255,7 @@
 
     cacheElements();
     loadProfileSettings();
+    migrateTelegramProfile();
     refreshTelegramProfile(false);
     bindEvents();
     bindPlaylistEvents();
@@ -1470,6 +1471,24 @@
     return tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   }
 
+  function migrateTelegramProfile() {
+    if (isTelegramLinked()) return;
+    // До 2.8.9 профиль подтягивался сам. Убираем только авто-данные,
+    // чтобы имя и аватар снова подключались лишь по кнопке.
+    var autoName = String(UM.store.get(PROFILE_TG_NAME_KEY, "") || "").trim();
+    var name = String(UM.store.get(PROFILE_NAME_KEY, "") || "").trim();
+    if (autoName && name && name === autoName) {
+      UM.store.remove(PROFILE_NAME_KEY);
+      UM.store.remove(PROFILE_TG_NAME_KEY);
+    }
+    var autoAvatar = String(UM.store.get(PROFILE_TG_AVATAR_KEY, "") || "").trim();
+    var avatar = String(UM.store.get(PROFILE_AVATAR_KEY, "") || "").trim();
+    if (autoAvatar && avatar && avatar === autoAvatar) {
+      UM.store.remove(PROFILE_AVATAR_KEY);
+      UM.store.remove(PROFILE_TG_AVATAR_KEY);
+    }
+  }
+
   function isTelegramLinked() {
     return UM.store.get(PROFILE_TG_LINKED_KEY, false) === true;
   }
@@ -1520,6 +1539,8 @@
       UM.toast("Открой UNCUT через Telegram и нажми кнопку ещё раз", "error");
       return false;
     }
+    UM.store.set(PROFILE_TG_LINKED_KEY, true);
+    avatarCache.failed = false;
     var name = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
     var photo = telegramAvatarUrl();
     if (name) {
@@ -1530,8 +1551,6 @@
       UM.store.set(PROFILE_AVATAR_KEY, photo);
       UM.store.set(PROFILE_TG_AVATAR_KEY, photo);
     }
-    UM.store.set(PROFILE_TG_LINKED_KEY, true);
-    avatarCache.failed = false;
     if (el.profileNameInput) el.profileNameInput.value = currentProfileName();
     renderProfileButton();
     if (state.openSheet === "profileSheet") renderProfile(null);
@@ -1569,6 +1588,7 @@
   }
 
   function telegramAvatarUrl(bust) {
+    if (!isTelegramLinked()) return "";
     var user = UM.tg.user();
     var url = "";
     if (user && user.photo_url) {
@@ -1585,6 +1605,7 @@
   }
 
   function loadTelegramAvatar() {
+    if (!isTelegramLinked()) return;
     if (avatarCache.url || avatarCache.loading || avatarCache.failed) return;
 
     var user = UM.tg.user();
