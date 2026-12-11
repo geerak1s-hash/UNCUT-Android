@@ -532,7 +532,7 @@
         }
       }
 
-      var stage = position <= 5 ? "close" : position <= 11 ? "bridge" : "wide";
+      var stage = position <= 4 ? "close" : position <= 10 ? "bridge" : "wide";
       return {
         stage: stage,
         position: position,
