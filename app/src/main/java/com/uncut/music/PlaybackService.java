@@ -570,30 +570,12 @@ public class PlaybackService extends Service {
     }
 
     private void requestFocus() {
-        if (audioManager == null) return;
-        if (Build.VERSION.SDK_INT >= 26) {
-            if (focusRequest == null) {
-                focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build())
-                        .setOnAudioFocusChangeListener(focusListener)
-                        .build();
-            }
-            audioManager.requestAudioFocus(focusRequest);
-        } else {
-            audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
-        }
+        // WebView <audio> сам держит audio focus. Запрос фокуса из сервиса
+        // забирал его у Chromium и вызывал паузу/тишину при переключении.
     }
 
     private void abandonFocus() {
-        if (audioManager == null) return;
-        if (Build.VERSION.SDK_INT >= 26 && focusRequest != null) {
-            audioManager.abandonAudioFocusRequest(focusRequest);
-        } else {
-            audioManager.abandonAudioFocus(focusListener);
-        }
+        // Сервис больше не владеет audio focus.
     }
 
     private void acquireWakeLock() {
