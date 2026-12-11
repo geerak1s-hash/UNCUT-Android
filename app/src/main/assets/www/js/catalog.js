@@ -99,6 +99,77 @@
     };
   }
 
+  var TRANSLIT_MAP = {
+    а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e",
+    ж: "zh", з: "z", и: "i", й: "i", к: "k", л: "l", м: "m",
+    н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u",
+    ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch",
+    ъ: "", ы: "i", ь: "", э: "e", ю: "yu", я: "ya"
+  };
+
+  function translitRu(value) {
+    return String(value || "")
+      .toLowerCase()
+      .replace(/ё/g, "е")
+      .replace(/[а-я]/g, function (ch) {
+        return TRANSLIT_MAP[ch] || ch;
+      });
+  }
+
+  function foldLatin(value) {
+    return translitRu(value)
+      .replace(/ph/g, "f")
+      .replace(/ck/g, "k")
+      .replace(/x/g, "ks")
+      .replace(/q/g, "k")
+      .replace(/w/g, "v")
+      .replace(/ee/g, "i")
+      .replace(/ie/g, "i")
+      .replace(/y/g, "i")
+      .replace(/c/g, "k")
+      .replace(/(.)\1+/g, "$1")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  var SEARCH_ALIASES = {
+    "cupsize": ["капсайз"],
+    "egor kreed": ["егор крид"],
+    "egor krid": ["егор крид"],
+    "timati": ["тимати"],
+    "basta": ["баста"],
+    "nyusha": ["нюша"],
+    "jony": ["джони"],
+    "feduk": ["федук"],
+    "lsp": ["лсп"],
+    "morgenshtern": ["моргенштерн"],
+    "og buda": ["ог буда"],
+    "artik & asti": ["артик и асти"],
+    "niletto": ["нилетто"],
+    "mot": ["мот"],
+    "guf": ["гуф"],
+    "miyagi": ["мияги"],
+    "oxxxymiron": ["оксимирон"],
+    "bumblebeezy": ["бамблбизи"],
+    "kizaru": ["кизару"],
+    "big baby tape": ["биг бейби тейп"],
+    "shadowraze": ["шадоурейз"],
+    "zivert": ["зиверт"]
+  };
+
+  function searchVariants(part) {
+    var out = [part];
+    Object.keys(SEARCH_ALIASES).forEach(function (key) {
+      var list = SEARCH_ALIASES[key];
+      if (part !== key && list.indexOf(part) === -1) return;
+      if (out.indexOf(key) < 0) out.push(key);
+      list.forEach(function (item) {
+        if (out.indexOf(item) < 0) out.push(item);
+      });
+    });
+    return out;
+  }
+
   var C = (UM.catalog = {
     tracks: [],
     map: new Map(),
@@ -313,16 +384,25 @@
     },
 
     search: function (query, genre) {
-      // Поиск без учёта регистра и с нормализацией ё → е.
       var normalize = function (value) {
         return String(value || "").trim().toLowerCase().replace(/ё/g, "е");
       };
       var q = normalize(query);
-      var parts = q ? q.split(/\s+/) : [];
+      var groups = q
+        ? q.split(/\s+/).map(function (part) {
+            var variants = searchVariants(part);
+            return {
+              raw: variants,
+              latin: variants.map(function (variant) {
+                return foldLatin(variant);
+              })
+            };
+          })
+        : [];
 
       var matches = this.tracks.filter(function (track) {
         if (genre && genre !== "all" && track.genres.indexOf(genre) === -1) return false;
-        if (!parts.length) return true;
+        if (!groups.length) return true;
         var haystack = track._searchText;
         if (!haystack) {
           haystack = normalize(
@@ -338,8 +418,17 @@
           );
           track._searchText = haystack;
         }
-        return parts.every(function (part) {
-          return haystack.indexOf(part) !== -1;
+        var latinHaystack = track._searchLatin;
+        if (!latinHaystack) {
+          latinHaystack = foldLatin(haystack);
+          track._searchLatin = latinHaystack;
+        }
+        return groups.every(function (group) {
+          for (var i = 0; i < group.raw.length; i++) {
+            if (haystack.indexOf(group.raw[i]) !== -1) return true;
+            if (latinHaystack.indexOf(group.latin[i]) !== -1) return true;
+          }
+          return false;
         });
       });
 
