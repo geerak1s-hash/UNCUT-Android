@@ -559,8 +559,12 @@
 
       var anchor = context.anchor;
       if (anchor && context.stage === "close") {
+        var anchorHasGenres = (anchor.genres || []).some(function (genre) {
+          return genre && genre !== "soundcloud" && genre !== "archive";
+        });
+        var closeMin = anchorHasGenres ? 0.5 : 1.0;
         var closePool = base.filter(function (track) {
-          return track.id !== anchor.id && trackSimilarity(track, anchor, context) >= 0.6;
+          return track.id !== anchor.id && trackSimilarity(track, anchor, context) >= closeMin;
         });
         if (closePool.length >= 4) base = closePool;
       } else if (anchor && context.stage === "bridge") {
